@@ -245,7 +245,7 @@ describe('balance between the two', () => {
 });
 
 describe('suggestions for "either of us"', () => {
-  it('show both people, not only the one with the best score', () => {
+  function busyRaphael(): World {
     const w = world();
     // Raphaël has classes most of the guide hours, Noan is free all week
     for (const d of [1, 2, 3, 4, 5])
@@ -253,9 +253,17 @@ describe('suggestions for "either of us"', () => {
         { id: `r${d}a`, member: 'raphael', weekday: d, start_min: 9 * 60, end_min: 11 * 60 + 15, parity: 'all', label: 'Cours' },
         { id: `r${d}b`, member: 'raphael', weekday: d, start_min: 14 * 60, end_min: 15 * 60 + 40, parity: 'all', label: 'Cours' },
       );
-    const recos = recommend(w, call({ assignee: 'any' }), SUNDAY_NIGHT, 3);
-    const who = new Set(recos.map((r) => r.member));
-    expect(who.has('raphael')).toBe(true);
-    expect(who.has('noan')).toBe(true);
+    return w;
+  }
+
+  it('"les meilleurs" are simply the best, whoever it is', () => {
+    const recos = recommend(busyRaphael(), call({ assignee: 'any' }), SUNDAY_NIGHT, 3);
+    for (let i = 1; i < recos.length; i++) expect(recos[i - 1].score).toBeGreaterThanOrEqual(recos[i].score);
+  });
+
+  it('can ask for the best moments of one person only', () => {
+    const recos = recommend(busyRaphael(), call({ assignee: 'any' }), SUNDAY_NIGHT, 3, 14, 'raphael');
+    expect(recos).toHaveLength(3);
+    for (const r of recos) expect(r.member).toBe('raphael');
   });
 });

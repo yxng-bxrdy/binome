@@ -12,7 +12,9 @@
 
   // always read the live version (the other person may change it while it's open)
   const t = $derived(store.data.tasks.find((x) => x.id === task.id) ?? task);
-  const recos = $derived(t.status === 'pending' ? store.recos(t, 3) : []);
+  // for "either of us": the best overall, or the best for one person
+  let forWho = $state<'best' | Slug>('best');
+  const recos = $derived(t.status === 'pending' ? store.recos(t, 3, forWho === 'best' ? undefined : forWho) : []);
   $effect(() => onrecos(recos));
 
   let open = $state<number | null>(0);
@@ -105,8 +107,15 @@
       <button class="btn btn-line callnow" onclick={() => oncall(t)}>Appeler maintenant, sans réserver</button>
     {/if}
     <h3>Les meilleurs moments</h3>
+    {#if t.assignee === 'any' && store.me && store.other}
+      <div class="choices forwho" role="group" aria-label="Pour qui">
+        <button aria-pressed={forWho === 'best'} onclick={() => ((forWho = 'best'), (open = 0))}>Les meilleurs</button>
+        <button aria-pressed={forWho === store.me} onclick={() => ((forWho = store.me!), (open = 0))}><span class="dot {store.me}"></span>&nbsp;Pour toi</button>
+        <button aria-pressed={forWho === store.other} onclick={() => ((forWho = store.other!), (open = 0))}><span class="dot {store.other}"></span>&nbsp;Pour {store.name(store.other)}</button>
+      </div>
+    {/if}
     {#if recos.length === 0}
-      <p class="muted">Aucun moment libre d'ici {t.deadline ? 'la date limite' : 'deux semaines'}. Choisis un moment toi-même, ou repousse la date limite.</p>
+      <p class="muted">Aucun moment libre{forWho !== 'best' ? ` pour ${forWho === store.me ? 'toi' : store.name(forWho)}` : ''} d'ici {t.deadline ? 'la date limite' : 'deux semaines'}. Choisis un moment toi-même, ou repousse la date limite.</p>
     {/if}
     <ol class="recos">
       {#each recos as r, i (r.start + r.member)}
@@ -364,6 +373,9 @@
   }
   .small {
     font-size: 0.85rem;
+  }
+  .forwho {
+    margin-top: -0.25rem;
   }
   .callnow {
     justify-self: stretch;

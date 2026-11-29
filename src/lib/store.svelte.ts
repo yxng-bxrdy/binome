@@ -303,8 +303,8 @@ class Store {
     return rateSlot(this.world, t, start, Date.now(), member);
   }
 
-  recos(t: Task, count = 3) {
-    return recommend(this.world, t, Date.now(), count);
+  recos(t: Task, count = 3, only?: Slug) {
+    return recommend(this.world, t, Date.now(), count, 14, only);
   }
 
   // ------------------------------------------------------------ timetable
