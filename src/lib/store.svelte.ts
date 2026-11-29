@@ -1,0 +1,308 @@
+// App state and every action people can take. Each action writes to the backend, logs an
+// activity line, and pushes a notification to whoever needs to know.
+
+import { makeBackend, VAPID_PUBLIC_KEY, type Snapshot } from './backend.ts';
+import { LEVEL_WORDS, rateSlot, recommend, type Rating } from './engine.ts';
+import { nameOf, uid, when } from './format.ts';
+import type { Activity, Member, SchoolBlock, Settings, Slug, Task, TimeException, World } from './types.ts';
+
+export const backend = makeBackend();
+
+type Phase = 'loading' | 'join' | 'ready' | 'error';
+
+class Store {
+  phase = $state<Phase>('loading');
+  error = $state<string | null>(null);
+  me = $state<Slug | null>(null);
+  data = $state<Snapshot>({
+    members: [],
+    blocks: [],
+    exceptions: [],
+    tasks: [],
+    settings: { parity_ref: { monday: '2026-11-30', parity: 'Q2' }, vacations: [], weekly_goal: 10 },
+    activity: [],
+  });
+  toast = $state<{ text: string; id: number } | null>(null);
+  now = $state(Date.now());
+
+  world: World = $derived({
+    members: this.data.members,
+    blocks: this.data.blocks,
+    exceptions: this.data.exceptions,
+    tasks: this.data.tasks,
+    settings: this.data.settings,
+  });
+
+  other: Slug | null = $derived(this.me === 'raphael' ? 'noan' : this.me === 'noan' ? 'raphael' : null);
+  meMember: Member | undefined = $derived(this.data.members.find((m) => m.slug === this.me));
+
+  private stop?: () => void;
+
+  async start() {
+    setInterval(() => (this.now = Date.now()), 30_000);
+    try {
+      this.me = (await backend.session()) ? await backend.whoAmI() : null;
+      if (!this.me) return void (this.phase = 'join');
+      await this.refresh();
+      this.stop?.();
+      this.stop = backend.onChange(() => this.refresh());
+      this.phase = 'ready';
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  async refresh() {
+    try {
+      this.data = await backend.load();
+      this.now = Date.now();
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  fail(e: unknown) {
+    console.error(e);
+    this.error = e instanceof Error ? e.message : String(e);
+    if (this.phase === 'loading') this.phase = 'error';
+    else this.say("Ça n'a pas été enregistré. Vérifie ta connexion et réessaie.");
+  }
+
+  say(text: string) {
+    const id = Date.now();
+    this.toast = { text, id };
+    setTimeout(() => {
+      if (this.toast?.id === id) this.toast = null;
+    }, 3800);
+  }
+
+  name(slug: Slug | string) {
+    return nameOf(this.data.members, slug);
+  }
+
+  // ------------------------------------------------------------ activity + push
+
+  private async log(type: Activity['type'], message: string, taskId: string | null, target: Activity['target']) {
+    const a: Activity = { id: uid(), type, actor: this.me ?? 'claude', task_id: taskId, message, target, created_at: new Date().toISOString() };
+    await backend.upsert('activity', a);
+    await backend.notify(a.id);
+  }
+
+  // ------------------------------------------------------------ tasks
+
+  async addTask(input: Partial<Task> & { title: string }): Promise<Task | null> {
+    const t: Task = {
+      id: uid(),
+      kind: 'appel',
+      duration_min: 15,
+      deadline: null,
+      not_before: null,
+      priority: 2,
+      assignee: 'any',
+      phone: null,
+      link: null,
+      notes: null,
+      status: 'pending',
+      slot_start: null,
+      slot_member: null,
+      level: null,
+      attempts: 0,
+      created_by: this.me,
+      booked_by: null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      ...input,
+    };
+    try {
+      await backend.upsert('tasks', t);
+      const best = recommend({ ...this.world, tasks: [...this.world.tasks, t] }, t, Date.now(), 1)[0];
+      const msg = best
+        ? `${this.name(this.me!)} a ajouté « ${t.title} ». Meilleur moment : ${when(best.start)}${best.member === 'both' ? '' : best.member === this.other ? ' pour toi' : ` pour ${this.name(best.member)}`} (${LEVEL_WORDS[best.level].toLowerCase()}).`
+        : `${this.name(this.me!)} a ajouté « ${t.title} ». Aucun bon moment libre d'ici la date limite.`;
+      if (this.other) await this.log('reco', msg, t.id, this.other);
+      this.say('Ajouté. Voici les meilleurs moments.');
+      return t;
+    } catch (e) {
+      this.fail(e);
+      return null;
+    }
+  }
+
+  async updateTask(t: Task, patch: Partial<Task>) {
+    try {
+      await backend.upsert('tasks', { ...$state.snapshot(t), ...patch, updated_at: new Date().toISOString() });
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  async book(t: Task, r: Rating) {
+    const member = r.member;
+    try {
+      await backend.upsert('tasks', {
+        ...$state.snapshot(t),
+        status: 'booked',
+        slot_start: new Date(r.start).toISOString(),
+        slot_member: member,
+        level: r.level,
+        booked_by: this.me,
+        updated_at: new Date().toISOString(),
+      });
+      // the message is read by the other person: "pour toi" when it's for them
+      const forWhom = member === this.me ? '' : member === 'both' ? ' pour vous deux' : member === this.other ? ' pour toi' : ` pour ${this.name(member)}`;
+      if (this.other)
+        await this.log('booked', `${this.name(this.me!)} a réservé « ${t.title} »${forWhom} ${when(r.start)} (${LEVEL_WORDS[r.level].toLowerCase()}).`, t.id, this.other);
+      this.say(`Réservé ${when(r.start)}.`);
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  async unbook(t: Task) {
+    const was = t.slot_start ? when(Date.parse(t.slot_start)) : '';
+    try {
+      await backend.upsert('tasks', { ...$state.snapshot(t), status: 'pending', slot_start: null, slot_member: null, level: null, booked_by: null, updated_at: new Date().toISOString() });
+      if (this.other) await this.log('cancelled', `${this.name(this.me!)} a annulé le créneau de « ${t.title} » (${was}). C'est de nouveau à placer.`, t.id, this.other);
+      this.say('Créneau annulé. La tâche revient dans « À placer ».');
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  /** After a call: done, no answer, or call back later. */
+  async outcome(t: Task, result: 'done' | 'noanswer' | 'later', laterIso?: string) {
+    const base = { ...$state.snapshot(t), updated_at: new Date().toISOString() };
+    try {
+      if (result === 'done') {
+        await backend.upsert('tasks', { ...base, status: 'done' });
+        if (this.other) await this.log('done', `${this.name(this.me!)} a fait « ${t.title} ».`, t.id, this.other);
+        this.say('Noté comme fait.');
+      } else {
+        await backend.upsert('tasks', {
+          ...base,
+          status: 'pending',
+          slot_start: null,
+          slot_member: null,
+          level: null,
+          booked_by: null,
+          attempts: t.attempts + 1,
+          not_before: result === 'later' && laterIso ? laterIso : null,
+        });
+        const why = result === 'later' ? `à rappeler${laterIso ? ' à partir de ' + when(Date.parse(laterIso)) : ''}` : 'pas de réponse';
+        if (this.other) await this.log('retry', `« ${t.title} » : ${why}. C'est de nouveau à placer.`, t.id, this.other);
+        this.say('Noté. La tâche revient dans « À placer ».');
+      }
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  async deleteTask(t: Task) {
+    try {
+      await backend.upsert('tasks', { ...$state.snapshot(t), status: 'dropped', updated_at: new Date().toISOString() });
+      this.say('Supprimé.');
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  rate(t: Task, start: number, member?: Slug | 'both') {
+    return rateSlot(this.world, t, start, Date.now(), member);
+  }
+
+  recos(t: Task, count = 3) {
+    return recommend(this.world, t, Date.now(), count);
+  }
+
+  // ------------------------------------------------------------ timetable
+
+  async addException(e: Omit<TimeException, 'id'>) {
+    try {
+      await backend.upsert('exceptions', { ...e, id: uid() });
+      const day = e.date ? when(new Date(e.date + 'T00:00').getTime() + e.start_min * 60_000) : '';
+      const msg =
+        e.kind === 'busy'
+          ? `${this.name(e.member)} est occupé${e.weekday ? ' chaque semaine' : ''} ${day}${e.label ? ` (${e.label})` : ''}.`
+          : `Un cours de ${this.name(e.member)} est annulé ${day} : du temps libre en plus.`;
+      if (this.other) await this.log('busy', msg, null, this.other);
+      this.say(e.kind === 'busy' ? 'C’est bloqué.' : 'Le créneau est libéré.');
+      this.warnClashes(e.member);
+    } catch (err) {
+      this.fail(err);
+    }
+  }
+
+  async removeException(id: string) {
+    try {
+      await backend.remove('exceptions', id);
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  async saveBlock(b: SchoolBlock) {
+    try {
+      await backend.upsert('school_blocks', $state.snapshot(b));
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  async removeBlock(id: string) {
+    try {
+      await backend.remove('school_blocks', id);
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  async setSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
+    try {
+      await backend.setSetting(key, $state.snapshot(value) as Settings[K]);
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  /** A booked event that now overlaps someone's new busy time. */
+  private warnClashes(member: Slug) {
+    setTimeout(() => {
+      const bad = this.data.tasks.filter((t) => {
+        if (t.status !== 'booked' || !t.slot_start) return false;
+        const who = t.slot_member ?? t.assignee;
+        if (who !== member && who !== 'both') return false;
+        return rateSlot(this.world, t, Date.parse(t.slot_start), Date.now(), who === 'both' ? 'both' : member).conflict;
+      });
+      if (bad.length) this.say(`Attention : « ${bad[0].title} » tombe maintenant sur ce moment occupé.`);
+    }, 600);
+  }
+
+  // ------------------------------------------------------------ notifications on this device
+
+  async enablePush(): Promise<'ok' | 'denied' | 'unsupported' | 'install'> {
+    const ios = /iPhone|iPad/.test(navigator.userAgent);
+    const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone;
+    if (ios && !standalone) return 'install';
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !VAPID_PUBLIC_KEY) return 'unsupported';
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') return 'denied';
+    const reg = await navigator.serviceWorker.ready;
+    const key = Uint8Array.from(atob(VAPID_PUBLIC_KEY.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((VAPID_PUBLIC_KEY.length + 3) % 4)), (c) => c.charCodeAt(0));
+    const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
+    await backend.savePush(this.me!, sub.toJSON());
+    localStorage.setItem('binome-push', 'on');
+    return 'ok';
+  }
+
+  async disablePush() {
+    const reg = await navigator.serviceWorker?.ready;
+    const sub = await reg?.pushManager.getSubscription();
+    if (sub) {
+      await backend.removePush(sub.endpoint);
+      await sub.unsubscribe();
+    }
+    localStorage.removeItem('binome-push');
+  }
+}
+
+export const store = new Store();

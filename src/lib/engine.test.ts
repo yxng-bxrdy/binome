@@ -1,0 +1,161 @@
+import { describe, expect, it } from 'vitest';
+import { at, busyFor, freeGaps, parityOf, rateSlot, recommend, weekdayOf, ymd } from './engine.ts';
+import type { Task, World } from './types.ts';
+
+// A small made-up timetable (not the real ones).
+function world(): World {
+  return {
+    members: [
+      { slug: 'raphael', name: 'Raphaël' },
+      { slug: 'noan', name: 'Noan' },
+    ],
+    blocks: [
+      { id: 'a', member: 'raphael', weekday: 1, start_min: 8 * 60, end_min: 12 * 60, parity: 'all', label: 'Cours' },
+      { id: 'b', member: 'raphael', weekday: 1, start_min: 14 * 60, end_min: 16 * 60, parity: 'Q1', label: 'Cours' },
+      { id: 'c', member: 'noan', weekday: 3, start_min: 8 * 60, end_min: 12 * 60, parity: 'all', label: 'Cours' },
+    ],
+    exceptions: [],
+    tasks: [],
+    settings: {
+      parity_ref: { monday: '2026-11-30', parity: 'Q2' },
+      vacations: [{ from: '2026-12-19', to: '2027-01-03', label: 'Noël' }],
+      weekly_goal: 10,
+    },
+  };
+}
+
+function call(over: Partial<Task> = {}): Task {
+  return {
+    id: 't1', title: 'Appeler un organisme', kind: 'appel', duration_min: 15, deadline: null, not_before: null,
+    priority: 2, assignee: 'raphael', phone: null, link: null, notes: null, status: 'pending', slot_start: null,
+    slot_member: null, level: null, attempts: 0, created_by: null, booked_by: null,
+    created_at: '', updated_at: '', ...over,
+  };
+}
+
+const SUNDAY_NIGHT = at('2026-11-29', 20 * 60);
+
+describe('calendar', () => {
+  it('knows weekdays and alternating weeks', () => {
+    expect(weekdayOf('2026-11-30')).toBe(1);
+    expect(weekdayOf('2026-12-06')).toBe(7);
+    expect(parityOf(world(), '2026-12-02')).toBe('Q2');
+    expect(parityOf(world(), '2026-12-09')).toBe('Q1');
+    expect(parityOf(world(), '2026-11-25')).toBe('Q1');
+  });
+
+  it('only counts a Q1 class on Q1 weeks', () => {
+    expect(busyFor(world(), 'raphael', '2026-11-30')).toHaveLength(1); // Q2
+    expect(busyFor(world(), 'raphael', '2026-12-07')).toHaveLength(2); // Q1
+  });
+
+  it('frees a cancelled hour without freeing the rest of the block', () => {
+    const w = world();
+    w.exceptions.push({ id: 'x', member: 'raphael', kind: 'free', date: '2026-11-30', weekday: null, from_date: null, start_min: 9 * 60, end_min: 10 * 60, label: '' });
+    const busy = busyFor(w, 'raphael', '2026-11-30');
+    expect(busy.map((b) => [new Date(b.start).getHours(), new Date(b.end).getHours()])).toEqual([[8, 9], [10, 12]]);
+  });
+
+  it('ignores school during holidays but keeps "je suis occupé"', () => {
+    const w = world();
+    w.exceptions.push({ id: 'y', member: 'raphael', kind: 'busy', date: '2026-12-21', weekday: null, from_date: null, start_min: 600, end_min: 660, label: 'Dentiste' });
+    const busy = busyFor(w, 'raphael', '2026-12-21');
+    expect(busy).toHaveLength(1);
+    expect(busy[0].label).toBe('Dentiste');
+  });
+
+  it('counts a booked event as busy', () => {
+    const w = world();
+    w.tasks.push(call({ id: 'other', status: 'booked', slot_start: new Date(at('2026-11-30', 15 * 60)).toISOString(), slot_member: 'raphael' }));
+    expect(busyFor(w, 'raphael', '2026-11-30').some((b) => b.source === 'evenement')).toBe(true);
+  });
+
+  it('finds free time both share', () => {
+    const gaps = freeGaps(world(), ['raphael', 'noan'], '2026-11-30', 8 * 60, 18 * 60);
+    expect(gaps.map((g) => new Date(g.start).getHours())).toEqual([12]);
+  });
+});
+
+describe('rating', () => {
+  it('a call during class is very bad and says why', () => {
+    const r = rateSlot(world(), call(), at('2026-11-30', 10 * 60), SUNDAY_NIGHT);
+    expect(r.level).toBe(1);
+    expect(r.conflict).toBe(true);
+    expect(r.reasons[0].text).toContain('en cours');
+  });
+
+  it('a call in office hours with room around it is very good', () => {
+    const r = rateSlot(world(), call(), at('2026-12-01', 10 * 60), SUNDAY_NIGHT);
+    expect(r.level).toBe(5);
+  });
+
+  it('a call at lunch is worse than mid-afternoon', () => {
+    const lunch = rateSlot(world(), call(), at('2026-12-01', 12 * 60 + 30), SUNDAY_NIGHT);
+    const afternoon = rateSlot(world(), call(), at('2026-12-01', 15 * 60), SUNDAY_NIGHT);
+    expect(lunch.score).toBeLessThan(afternoon.score);
+    expect(lunch.level).toBeLessThanOrEqual(3);
+  });
+
+  it('a call on Saturday or at 19h is bad', () => {
+    expect(rateSlot(world(), call(), at('2026-12-05', 10 * 60), SUNDAY_NIGHT).level).toBeLessThanOrEqual(2);
+    expect(rateSlot(world(), call(), at('2026-12-01', 19 * 60), SUNDAY_NIGHT).level).toBeLessThanOrEqual(2);
+  });
+
+  it('right after class with no margin loses points', () => {
+    const tight = rateSlot(world(), call(), at('2026-11-30', 12 * 60), SUNDAY_NIGHT);
+    const roomy = rateSlot(world(), call(), at('2026-11-30', 12 * 60 + 20), SUNDAY_NIGHT);
+    expect(tight.score).toBeLessThan(roomy.score);
+  });
+
+  it('after the deadline is bad', () => {
+    const r = rateSlot(world(), call({ deadline: '2026-12-01' }), at('2026-12-02', 15 * 60), SUNDAY_NIGHT);
+    expect(r.level).toBeLessThanOrEqual(2);
+  });
+
+  it('"either of us" picks whoever is free', () => {
+    const r = rateSlot(world(), call({ assignee: 'any' }), at('2026-11-30', 10 * 60), SUNDAY_NIGHT);
+    expect(r.member).toBe('noan');
+    expect(r.conflict).toBe(false);
+  });
+});
+
+describe('recommend', () => {
+  it('suggests free, well-rated, spread-out slots', () => {
+    const recos = recommend(world(), call({ assignee: 'noan' }), SUNDAY_NIGHT);
+    expect(recos).toHaveLength(3);
+    for (const r of recos) {
+      expect(r.conflict).toBe(false);
+      expect(r.level).toBeGreaterThanOrEqual(4);
+    }
+    const days = recos.map((r) => ymd(r.start));
+    for (let i = 0; i < recos.length; i++)
+      for (let j = i + 1; j < recos.length; j++)
+        if (days[i] === days[j]) expect(Math.abs(recos[i].start - recos[j].start)).toBeGreaterThanOrEqual(2 * 3_600_000);
+  });
+
+  it('respects "rappeler à partir de"', () => {
+    const notBefore = new Date(at('2026-12-03', 0)).toISOString();
+    const recos = recommend(world(), call({ not_before: notBefore }), SUNDAY_NIGHT);
+    for (const r of recos) expect(ymd(r.start) >= '2026-12-03').toBe(true);
+  });
+
+  it('a meeting for both only lands where both are free', () => {
+    const meeting = call({ kind: 'reunion', assignee: 'both', duration_min: 60 });
+    const recos = recommend(world(), meeting, SUNDAY_NIGHT);
+    const w = world();
+    for (const r of recos) {
+      const clash = (['raphael', 'noan'] as const).some((p) => busyFor(w, p, ymd(r.start)).some((b) => b.start < r.end && b.end > r.start));
+      expect(clash).toBe(false);
+    }
+  });
+});
+
+describe('planAll', () => {
+  it('gives each call of a list its own moment', async () => {
+    const { planAll } = await import('./engine.ts');
+    const tasks = [1, 2, 3, 4].map((i) => call({ id: `c${i}`, assignee: 'noan' }));
+    const plan = planAll(world(), tasks, SUNDAY_NIGHT);
+    const starts = tasks.map((t) => plan.get(t.id)!.start);
+    expect(new Set(starts).size).toBe(4);
+  });
+});

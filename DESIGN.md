@@ -1,0 +1,35 @@
+# Binôme — notes de design
+
+## Sujet
+Deux lycéens qui montent une entreprise. Ils doivent caser des appels à des organismes
+(ouverts 9 h-12 h / 14 h-17 h 30) dans des emplois du temps scolaires déjà pleins.
+Matière de départ : la grille Pronote colorée et la feuille d'emploi du temps pliée.
+
+## Idée forte (le seul endroit où on est audacieux)
+La semaine est imprimée en **risographie à deux encres** : Raphaël en rose fluo,
+Noan en bleu. Les deux couches se superposent dans la même colonne
+(`mix-blend-mode: multiply`) : là où les deux sont pris, ça devient violet ; le papier
+qui reste visible, c'est le temps libre. Le créneau conseillé est passé au surligneur jaune.
+
+La note d'un créneau s'affiche comme les **barres de réseau d'un téléphone** (1 à 5),
+puisque la plupart des événements sont des appels.
+
+## Jetons
+| Nom | Hex | Rôle |
+|---|---|---|
+| papier | #EEF0E8 | fond, gris-vert froid (pas de crème) |
+| encre | #1F2440 | texte, traits |
+| rose | #FF4FA3 | Raphaël |
+| bleu | #1F7AE0 | Noan |
+| surligneur | #FFE14D | créneau conseillé, libre à deux |
+| gris | #8A8FA3 | texte secondaire |
+
+Typo : Bricolage Grotesque (titres, gros numéros de jour, largeur variable),
+Instrument Sans (interface). Chiffres tabulaires pour les heures.
+
+## Règles
+- Pas de cartes identiques : la liste « À placer » ressemble à un journal d'appels (lignes réglées).
+- Pas de capitales espacées, pas de numéros décoratifs, pas de flèches dans les boutons.
+- Un seul moment animé non demandé : rien. L'animation répond aux gestes (feuille qui monte,
+  tampon quand on réserve). `prefers-reduced-motion` respecté.
+- Mobile d'abord (iPhone, écran d'accueil), puis Mac.

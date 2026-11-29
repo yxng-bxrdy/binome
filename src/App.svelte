@@ -1,0 +1,506 @@
+<script lang="ts">
+  import { addDays, mondayOf, ymd, type Rating } from './lib/engine.ts';
+  import { store } from './lib/store.svelte.ts';
+  import { longDate, monthName, monthShort } from './lib/format.ts';
+  import type { Task } from './lib/types.ts';
+  import Busy from './components/Busy.svelte';
+  import Day from './components/Day.svelte';
+  import Feed from './components/Feed.svelte';
+  import NewTask from './components/NewTask.svelte';
+  import Pending from './components/Pending.svelte';
+  import Settings from './components/Settings.svelte';
+  import Sheet from './components/Sheet.svelte';
+  import TaskDetail from './components/TaskDetail.svelte';
+  import Week from './components/Week.svelte';
+  import Welcome from './components/Welcome.svelte';
+  import Wordmark from './components/Wordmark.svelte';
+
+  type Tab = 'semaine' | 'placer' | 'fil' | 'reglages';
+  const params = new URLSearchParams(location.search);
+  let tab = $state<Tab>((params.get('vue') as Tab) ?? 'semaine');
+
+  // On Saturday and Sunday, the week that matters is the next one.
+  const currentMonday = () => {
+    const d = new Date().getDay();
+    return mondayOf(ymd(Date.now() + (d === 0 || d === 6 ? 2 * 86_400_000 : 0)));
+  };
+  let monday = $state(currentMonday());
+  let shared = $state(false);
+  let highlight = $state<Rating[]>([]);
+
+  let task = $state<Task | null>(null);
+  let day = $state<string | null>(null);
+  let creating = $state(false);
+  let busyDay = $state<string | null>(null);
+  let menu = $state(false);
+
+  store.start().then(() => {
+    const id = params.get('tache');
+    if (id) {
+      const t = store.data.tasks.find((x) => x.id === id);
+      if (t) task = t;
+    }
+    if (params.size) history.replaceState(null, '', location.pathname);
+  });
+
+  // Seen activity: a small dot on the "Fil" tab when the other person did something.
+  let seen = $state(localStorage.getItem('binome-seen') ?? '');
+  const unseen = $derived(store.data.activity.filter((a) => a.actor !== store.me && a.created_at > seen).length);
+  $effect(() => {
+    if (tab === 'fil' && store.data.activity[0]) {
+      seen = store.data.activity[0].created_at;
+      localStorage.setItem('binome-seen', seen);
+    }
+  });
+
+  const weekLabel = $derived.by(() => {
+    const end = addDays(monday, 6);
+    const a = new Date(monday + 'T12:00');
+    const b = new Date(end + 'T12:00');
+    return a.getMonth() === b.getMonth()
+      ? `${a.getDate()}–${b.getDate()} ${monthName(+a)}`
+      : `${a.getDate()} ${monthShort(+a)} – ${b.getDate()} ${monthShort(+b)}`;
+  });
+  const isThisWeek = $derived(monday === currentMonday());
+
+  function openTask(t: Task) {
+    day = null;
+    task = t;
+  }
+  function closeTask() {
+    task = null;
+    highlight = [];
+  }
+  function go(t: Tab) {
+    tab = t;
+    menu = false;
+    scrollTo({ top: 0 });
+  }
+</script>
+
+{#if store.phase === 'loading'}
+  <div class="splash"><Wordmark size="m" /></div>
+{:else if store.phase === 'error'}
+  <div class="splash">
+    <Wordmark size="m" />
+    <p>Impossible de charger les données. Vérifie ta connexion, puis recharge la page.</p>
+    <button class="btn btn-ink" onclick={() => location.reload()}>Recharger</button>
+  </div>
+{:else if store.phase === 'join'}
+  <Welcome />
+{:else}
+  <div class="app">
+    <nav class="rail" aria-label="Sections">
+      <span class="brand"><Wordmark size="s" /></span>
+      <button aria-current={tab === 'semaine' ? 'page' : undefined} onclick={() => go('semaine')}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8.5 3v4M15.5 3v4" /></svg>
+        <span>Semaine</span>
+      </button>
+      <button aria-current={tab === 'placer' ? 'page' : undefined} onclick={() => go('placer')}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9" /></svg>
+        <span>À placer</span>
+      </button>
+      <button aria-current={tab === 'fil' ? 'page' : undefined} onclick={() => go('fil')}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H9l-4 4z" /></svg>
+        <span>Fil</span>
+        {#if unseen}<i class="badge" aria-label="{unseen} nouveau{unseen > 1 ? 'x' : ''}"></i>{/if}
+      </button>
+      <button aria-current={tab === 'reglages' ? 'page' : undefined} onclick={() => go('reglages')}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" /></svg>
+        <span>Réglages</span>
+      </button>
+      <button class="new" onclick={() => (creating = true)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        <span>Ajouter</span>
+      </button>
+    </nav>
+
+    <main class="main {tab}">
+      {#if tab === 'semaine'}
+        <header class="top">
+          <div class="title">
+            <h1>{weekLabel}</h1>
+            {#if !isThisWeek}<button class="btn btn-quiet today" onclick={() => (monday = currentMonday())}>Revenir à cette semaine</button>{/if}
+          </div>
+          <div class="tools">
+            <button class="round" onclick={() => (monday = addDays(monday, -7))} aria-label="Semaine précédente">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+            </button>
+            <button class="round" onclick={() => (monday = addDays(monday, 7))} aria-label="Semaine suivante">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+            </button>
+          </div>
+        </header>
+        <div class="legend">
+          <span><i class="sw raphael"></i>{store.me === 'raphael' ? 'Toi' : store.name('raphael')}</span>
+          <span><i class="sw noan"></i>{store.me === 'noan' ? 'Toi' : store.name('noan')}</span>
+          <span><i class="sw both"></i>Les deux pris</span>
+          <button class="sharedtoggle" aria-pressed={shared} onclick={() => (shared = !shared)}><i class="sw marker"></i>Libres à deux</button>
+        </div>
+        <div class="weekwrap">
+          <Week {monday} recos={highlight} showShared={shared} onday={(d) => (day = d)} ontask={openTask} />
+        </div>
+        <aside class="side">
+          <Pending ontask={openTask} onnew={() => (creating = true)} />
+        </aside>
+      {:else if tab === 'placer'}
+        <Pending ontask={openTask} onnew={() => (creating = true)} />
+      {:else if tab === 'fil'}
+        <Feed ontask={openTask} />
+      {:else}
+        <Settings />
+      {/if}
+    </main>
+
+    <div class="fabwrap" hidden={tab === 'reglages'}>
+      {#if menu}
+        <div class="fabmenu">
+          <button class="btn btn-ink" onclick={() => ((menu = false), (creating = true))}>Nouvel événement</button>
+          <button class="btn btn-ink" onclick={() => ((menu = false), (busyDay = ymd(Date.now())))}>Je suis occupé</button>
+        </div>
+      {/if}
+      <button class="fab" class:open={menu} onclick={() => (menu = !menu)} aria-expanded={menu} aria-label="Ajouter">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+      </button>
+    </div>
+  </div>
+
+  <Sheet open={!!task} onclose={closeTask} title={task?.title ?? ''}>
+    {#if task}
+      {#key task.id}
+        <TaskDetail {task} onclose={closeTask} onrecos={(r) => (highlight = r)} />
+      {/key}
+    {/if}
+  </Sheet>
+
+  <Sheet open={!!day} onclose={() => (day = null)} title={day ? longDate(day) : ''}>
+    {#if day}
+      <Day {day} ontask={openTask} onbusy={() => ((busyDay = day), (day = null))} />
+    {/if}
+  </Sheet>
+
+  <Sheet open={creating} onclose={() => (creating = false)} title="Nouvel événement">
+    <NewTask oncreated={(t) => ((creating = false), setTimeout(() => openTask(t), 250))} />
+  </Sheet>
+
+  <Sheet open={!!busyDay} onclose={() => (busyDay = null)} title="Mon emploi du temps change">
+    {#if busyDay}<Busy day={busyDay} />{/if}
+  </Sheet>
+{/if}
+
+{#if store.toast}
+  {#key store.toast.id}
+    <div class="toast" role="status">{store.toast.text}</div>
+  {/key}
+{/if}
+
+<style>
+  .splash {
+    min-height: 100dvh;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 1.25rem;
+    padding: 2rem;
+    text-align: center;
+  }
+  .splash p {
+    max-width: 32ch;
+    color: var(--ink-2);
+  }
+
+  .app {
+    min-height: 100dvh;
+  }
+  .main {
+    padding: calc(0.75rem + var(--safe-t)) 1rem calc(96px + var(--safe-b));
+    max-width: 760px;
+    margin: 0 auto;
+  }
+  .side {
+    display: none;
+  }
+
+  /* bottom tab bar on phones */
+  .rail {
+    position: fixed;
+    z-index: 20;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: 0.35rem 0.5rem calc(0.35rem + var(--safe-b));
+    background: color-mix(in srgb, var(--paper) 88%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid var(--rule);
+  }
+  .brand,
+  .rail .new {
+    display: none;
+  }
+  .rail button {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 0.15rem;
+    padding: 0.35rem 0;
+    font-size: 0.72rem;
+    color: var(--muted);
+    border-radius: var(--r-s);
+  }
+  .rail button[aria-current='page'] {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .rail svg,
+  .round svg,
+  .fab svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .badge {
+    position: absolute;
+    top: 4px;
+    left: calc(50% + 8px);
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--pink);
+    box-shadow: 0 0 0 2px var(--paper);
+  }
+
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .title {
+    display: flex;
+    align-items: baseline;
+    gap: 0.25rem;
+    flex-wrap: wrap;
+  }
+  h1 {
+    font-size: clamp(2.1rem, 9vw, 3.4rem);
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    font-variation-settings: 'wdth' 78;
+  }
+  .today {
+    min-height: 36px;
+    font-size: 0.9rem;
+  }
+  .tools {
+    display: flex;
+    gap: 0.25rem;
+  }
+  .round {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1.5px var(--rule);
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 1rem;
+    margin: 0.6rem 0 0.4rem;
+    font-size: 0.8rem;
+    color: var(--ink-2);
+  }
+  .legend span,
+  .sharedtoggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .sharedtoggle {
+    padding: 0.25rem 0.6rem;
+    margin-left: auto;
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 1.5px var(--rule);
+    font-size: 0.8rem;
+    color: var(--ink-2);
+  }
+  .sharedtoggle[aria-pressed='true'] {
+    box-shadow: inset 0 0 0 1.5px var(--ink);
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .sw {
+    display: inline-block;
+    width: 14px;
+    height: 10px;
+    border-radius: 2px;
+  }
+  .sw.raphael {
+    background: var(--pink);
+  }
+  .sw.noan {
+    background: var(--blue);
+  }
+  .sw.both {
+    background: var(--pink);
+    box-shadow: inset 7px 0 0 0 var(--pink);
+    position: relative;
+    overflow: hidden;
+  }
+  .sw.both::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--blue);
+    mix-blend-mode: var(--blend);
+  }
+  .sw.marker {
+    background: var(--marker);
+  }
+
+  .fabwrap {
+    position: fixed;
+    z-index: 25;
+    right: 1rem;
+    bottom: calc(76px + var(--safe-b));
+    display: grid;
+    justify-items: end;
+    gap: 0.6rem;
+  }
+  .fab {
+    display: grid;
+    place-items: center;
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: var(--ink);
+    color: var(--paper);
+    box-shadow: 4px 4px 0 var(--pink), 7px 7px 0 var(--blue);
+    transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease);
+  }
+  .fab:active {
+    box-shadow: 2px 2px 0 var(--pink), 3px 3px 0 var(--blue);
+    transform: translate(2px, 2px);
+  }
+  .fab.open svg {
+    transform: rotate(45deg);
+  }
+  .fab svg {
+    transition: transform 0.25s var(--ease);
+    stroke-width: 2.2;
+  }
+  .fabmenu {
+    display: grid;
+    justify-items: end;
+    gap: 0.5rem;
+    animation: rise 0.22s var(--ease);
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+
+  .toast {
+    position: fixed;
+    z-index: 60;
+    left: 50%;
+    top: calc(12px + var(--safe-t));
+    transform: translateX(-50%);
+    max-width: min(92vw, 420px);
+    padding: 0.8rem 1.1rem;
+    border-radius: var(--r-m);
+    background: var(--ink);
+    color: var(--paper);
+    font-weight: 500;
+    text-align: center;
+    animation: toast 0.3s var(--ease);
+  }
+  @keyframes toast {
+    from {
+      opacity: 0;
+      transform: translate(-50%, -12px);
+    }
+  }
+
+  /* ---------- large screens: side rail + week with the list beside it ---------- */
+  @media (min-width: 900px) {
+    .rail {
+      top: 0;
+      right: auto;
+      width: 104px;
+      grid-template-columns: 1fr;
+      grid-auto-rows: min-content;
+      align-content: start;
+      gap: 0.4rem;
+      padding: 1.5rem 0.5rem;
+      border-top: 0;
+      border-right: 1px solid var(--rule);
+    }
+    .brand {
+      display: block;
+      justify-self: center;
+      margin-bottom: 1.5rem;
+    }
+    .rail .new {
+      display: grid;
+      margin-top: 1rem;
+      color: var(--ink);
+    }
+    .rail button {
+      padding: 0.6rem 0;
+      font-size: 0.78rem;
+    }
+    .rail button:hover {
+      background: var(--paper-2);
+    }
+    .fabwrap {
+      display: none;
+    }
+    .main {
+      margin: 0 0 0 104px;
+      max-width: none;
+      padding: 1.5rem 2rem 3rem;
+    }
+    .main.placer,
+    .main.fil,
+    .main.reglages {
+      max-width: 820px;
+    }
+    .main.semaine {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      grid-template-rows: auto auto 1fr;
+      column-gap: 2.5rem;
+    }
+    .main.semaine .top,
+    .main.semaine .legend,
+    .main.semaine .weekwrap {
+      grid-column: 1;
+    }
+    .side {
+      display: block;
+      grid-column: 2;
+      grid-row: 1 / span 3;
+      align-self: start;
+      position: sticky;
+      top: 1rem;
+      max-height: calc(100dvh - 2rem);
+      overflow-y: auto;
+    }
+    .toast {
+      top: auto;
+      bottom: 2rem;
+    }
+  }
+</style>

@@ -1,0 +1,234 @@
+/* Binôme — two-ink risograph on cool paper. See DESIGN.md. */
+
+:root {
+  --paper: #eef0e8;
+  --paper-2: #e3e6dc; /* sunken areas, ruled lines */
+  --ink: #1f2440;
+  --ink-2: #4a4f6a;
+  --muted: #8a8fa3;
+  --rule: rgb(31 36 64 / 0.14);
+  --pink: #ff4fa3; /* Raphaël */
+  --blue: #1f7ae0; /* Noan */
+  --marker: #ffe14d; /* conseillé, libre à deux */
+  --bad: #d4245b;
+  --sheet: #f7f8f3;
+  --blend: multiply;
+
+  --font-display: 'Bricolage Grotesque Variable', 'Avenir Next Condensed', system-ui, sans-serif;
+  --font-ui: 'Instrument Sans Variable', system-ui, -apple-system, sans-serif;
+
+  --r-s: 6px;
+  --r-m: 14px;
+  --r-l: 26px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #1a1c33;
+    --paper-2: #23264a;
+    --ink: #eceee6;
+    --ink-2: #bfc2d4;
+    --muted: #8286a3;
+    --rule: rgb(236 238 230 / 0.12);
+    --pink: #ff5fae;
+    --blue: #4c9bff;
+    --marker: #ffd93d;
+    --bad: #ff5c86;
+    --sheet: #20223e;
+    --blend: screen;
+    color-scheme: dark;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 16px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  text-rendering: optimizeLegibility;
+}
+
+/* Paper grain, printed once over everything. */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 100;
+  opacity: 0.32;
+  mix-blend-mode: var(--blend);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .55 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  margin: 0;
+}
+
+p {
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+:focus-visible {
+  outline: 2.5px solid var(--blue);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------- buttons ------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  min-height: 48px;
+  padding: 0 1.25rem;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 1rem;
+  transition: transform 0.15s var(--ease), background 0.2s;
+  user-select: none;
+}
+.btn:active {
+  transform: scale(0.97);
+}
+.btn-ink {
+  background: var(--ink);
+  color: var(--paper);
+}
+.btn-line {
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+.btn-quiet {
+  color: var(--ink-2);
+  padding: 0 0.75rem;
+}
+.btn-danger {
+  color: var(--bad);
+  padding: 0 0.75rem;
+}
+.btn:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+/* ------- form fields ------- */
+
+.field {
+  display: grid;
+  gap: 0.35rem;
+}
+.field > span {
+  font-size: 0.875rem;
+  color: var(--ink-2);
+}
+.input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.6rem 0.9rem;
+  border-radius: var(--r-m);
+  border: 1.5px solid var(--rule);
+  background: var(--paper);
+  font-size: 1rem; /* 16px: no zoom on iPhone */
+  transition: border-color 0.15s;
+}
+.input:focus {
+  outline: none;
+  border-color: var(--ink);
+}
+textarea.input {
+  min-height: 84px;
+  resize: vertical;
+}
+
+/* segmented choice */
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.choices button {
+  min-height: 40px;
+  padding: 0 0.95rem;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1.5px var(--rule);
+  font-size: 0.9375rem;
+  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+}
+.choices button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: none;
+}
+
+/* person dots */
+.dot {
+  display: inline-block;
+  width: 0.62em;
+  height: 0.62em;
+  border-radius: 50%;
+  flex: none;
+}
+.dot.raphael {
+  background: var(--pink);
+}
+.dot.noan {
+  background: var(--blue);
+}
+.dot.both,
+.dot.any {
+  background: linear-gradient(90deg, var(--pink) 50%, var(--blue) 50%);
+}
+.dot.claude {
+  background: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

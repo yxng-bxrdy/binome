@@ -1,0 +1,22 @@
+project_id = "binome"
+
+[auth]
+enabled = true
+site_url = "https://yxng-bxrdy.github.io/binome/"
+additional_redirect_urls = ["http://localhost:5199"]
+enable_signup = true
+enable_anonymous_sign_ins = true
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+
+[auth.email]
+enable_signup = false
+
+[functions.push]
+verify_jwt = false
+
+[functions.reminders]
+verify_jwt = false
+
+[functions.agenda]
+verify_jwt = false
