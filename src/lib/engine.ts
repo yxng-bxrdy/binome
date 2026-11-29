@@ -363,9 +363,28 @@ export function recommend(world: World, task: Task, now = Date.now(), count = 3,
   }
   all.sort((a, b) => b.score - a.score || a.start - b.start);
   const picked: Rating[] = [];
+  // keep suggestions apart: never two within 2 hours of each other on the same day
+  const apart = (r: Rating) => !picked.some((p) => ymd(p.start) === ymd(r.start) && Math.abs(p.start - r.start) < 2 * 3_600_000);
+  const people = candidatesFor(task);
+  if (people.length > 1) {
+    // "either of us": take turns, so both people show up (as long as their best is at least "moyen")
+    let turn = 0;
+    while (picked.length < count) {
+      const who = people[turn % people.length];
+      const next = all.find((r) => r.member === who && r.level >= 3 && apart(r) && !picked.includes(r));
+      if (next) picked.push(next);
+      turn++;
+      if (turn > count * people.length) break;
+    }
+    // fill up with the best remaining if one person had nothing
+    for (const r of all) {
+      if (picked.length >= count) break;
+      if (!picked.includes(r) && apart(r)) picked.push(r);
+    }
+    return picked.sort((a, b) => b.score - a.score || a.start - b.start);
+  }
   for (const r of all) {
-    // keep suggestions apart: never two within 2 hours of each other on the same day
-    if (picked.some((p) => ymd(p.start) === ymd(r.start) && Math.abs(p.start - r.start) < 2 * 3_600_000)) continue;
+    if (!apart(r)) continue;
     picked.push(r);
     if (picked.length === count) break;
   }

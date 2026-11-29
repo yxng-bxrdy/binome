@@ -243,3 +243,19 @@ describe('balance between the two', () => {
     expect(callsThisWeek(w, '2026-12-02')).toEqual({ raphael: 0, noan: 2 });
   });
 });
+
+describe('suggestions for "either of us"', () => {
+  it('show both people, not only the one with the best score', () => {
+    const w = world();
+    // Raphaël has classes most of the guide hours, Noan is free all week
+    for (const d of [1, 2, 3, 4, 5])
+      w.blocks.push(
+        { id: `r${d}a`, member: 'raphael', weekday: d, start_min: 9 * 60, end_min: 11 * 60 + 15, parity: 'all', label: 'Cours' },
+        { id: `r${d}b`, member: 'raphael', weekday: d, start_min: 14 * 60, end_min: 15 * 60 + 40, parity: 'all', label: 'Cours' },
+      );
+    const recos = recommend(w, call({ assignee: 'any' }), SUNDAY_NIGHT, 3);
+    const who = new Set(recos.map((r) => r.member));
+    expect(who.has('raphael')).toBe(true);
+    expect(who.has('noan')).toBe(true);
+  });
+});
