@@ -8,6 +8,8 @@
   import DayView from './components/DayView.svelte';
   import Inbox from './components/Inbox.svelte';
   import CallScreen from './components/CallScreen.svelte';
+  import Features from './components/Features.svelte';
+  import { FEATURES_VERSION, type Go } from './lib/features.ts';
   import Feed from './components/Feed.svelte';
   import NewTask from './components/NewTask.svelte';
   import Pending from './components/Pending.svelte';
@@ -18,7 +20,7 @@
   import Welcome from './components/Welcome.svelte';
   import Wordmark from './components/Wordmark.svelte';
 
-  type Tab = 'semaine' | 'placer' | 'fil' | 'reglages';
+  type Tab = 'semaine' | 'placer' | 'fil' | 'fonctions' | 'reglages';
   const params = new URLSearchParams(location.search);
   let tab = $state<Tab>((params.get('vue') as Tab) ?? 'semaine');
 
@@ -46,6 +48,21 @@
   let busyDay = $state<string | null>(null);
   let menu = $state(false);
   let calling = $state<Task | null>(null);
+
+  // "Fonctions" page: a dot on the tab when features were added since the last visit
+  const featuresSeenAtLoad = localStorage.getItem('binome-features') ?? '';
+  let featuresSeen = $state(featuresSeenAtLoad);
+  $effect(() => {
+    if (tab === 'fonctions' && featuresSeen !== FEATURES_VERSION) {
+      featuresSeen = FEATURES_VERSION;
+      localStorage.setItem('binome-features', FEATURES_VERSION);
+    }
+  });
+  function goFeature(g: Go) {
+    if (g === 'nouveau') return void (creating = true);
+    if (g === 'occupe') return void (busyDay = ymd(Date.now()));
+    go(g);
+  }
 
   // Requests for me: a full page on arrival. "Plus tard" hides it until the app is opened again
   // or a new request comes in.
@@ -126,6 +143,11 @@
         <span>Fil</span>
         {#if unseen}<i class="badge" aria-label="{unseen} nouveau{unseen > 1 ? 'x' : ''}"></i>{/if}
       </button>
+      <button aria-current={tab === 'fonctions' ? 'page' : undefined} onclick={() => go('fonctions')}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.2 5.6L20 9.3l-4.4 3.8 1.4 5.9L12 16l-5 3 1.4-5.9L4 9.3l5.8-.7z" /></svg>
+        <span>Fonctions</span>
+        {#if featuresSeen !== FEATURES_VERSION}<i class="badge" aria-label="Nouveautés"></i>{/if}
+      </button>
       <button aria-current={tab === 'reglages' ? 'page' : undefined} onclick={() => go('reglages')}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" /></svg>
         <span>Réglages</span>
@@ -172,6 +194,8 @@
         <Pending ontask={openTask} onnew={() => (creating = true)} />
       {:else if tab === 'fil'}
         <Feed ontask={openTask} />
+      {:else if tab === 'fonctions'}
+        <Features ongo={goFeature} seenBefore={featuresSeenAtLoad} />
       {:else}
         <Settings />
       {/if}
@@ -262,7 +286,7 @@
     right: 0;
     bottom: 0;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     padding: 0.35rem 0.5rem calc(0.35rem + var(--safe-b));
     background: color-mix(in srgb, var(--paper) 88%, transparent);
     backdrop-filter: blur(14px);
@@ -494,6 +518,7 @@
     }
     .main.placer,
     .main.fil,
+    .main.fonctions,
     .main.reglages {
       max-width: 820px;
     }
