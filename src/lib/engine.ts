@@ -1,7 +1,7 @@
 // The scheduling brain: who is busy when, how good a slot is, and which slots to suggest.
 // Pure functions, no I/O. All times are local (the browser and Claude's Mac are both in Paris).
 
-import type { Level, Slug, Task, World } from './types.ts';
+import type { Level, SchoolBlock, Slug, Task, World } from './types.ts';
 
 export const DAY_START = 7 * 60; // earliest time we ever suggest
 export const DAY_END = 21 * 60 + 30; // latest end time we ever suggest
@@ -325,6 +325,24 @@ export function callsThisWeek(world: World, day: string, excludeTaskId?: string)
     if (t.slot_member === 'noan' || t.slot_member === 'both') n.noan++;
   }
   return n;
+}
+
+/**
+ * Join classes that follow each other without a break (same person, same day, same weeks).
+ * Returns the blocks to keep (with new end times) and the ids to delete.
+ */
+export function mergeBlocks(blocks: SchoolBlock[]): { keep: SchoolBlock[]; remove: string[] } {
+  const keep: SchoolBlock[] = [];
+  const remove: string[] = [];
+  const sorted = [...blocks].sort((a, b) => a.member.localeCompare(b.member) || a.weekday - b.weekday || a.parity.localeCompare(b.parity) || a.start_min - b.start_min);
+  for (const b of sorted) {
+    const last = keep.at(-1);
+    if (last && last.member === b.member && last.weekday === b.weekday && last.parity === b.parity && b.start_min <= last.end_min) {
+      last.end_min = Math.max(last.end_min, b.end_min);
+      remove.push(b.id);
+    } else keep.push({ ...b });
+  }
+  return { keep, remove };
 }
 
 /** Who can do this task. 'any' means either of the two. */

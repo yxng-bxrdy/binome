@@ -281,3 +281,20 @@ describe('calibration: the words must mean something', () => {
     expect(r.score).toBeLessThan(100);
   });
 });
+
+describe('mergeBlocks', () => {
+  it('joins classes that follow each other, same day and same weeks, and keeps breaks', async () => {
+    const { mergeBlocks } = await import('./engine.ts');
+    const b = (id: string, weekday: number, s: number, e: number, parity: 'all' | 'Q1' | 'Q2' = 'all') =>
+      ({ id, member: 'noan' as const, weekday, start_min: s, end_min: e, parity, label: 'Cours' });
+    const { keep, remove } = mergeBlocks([
+      b('a', 1, 600, 660), b('b', 1, 660, 715), // 10h-11h + 11h-11h55: one class
+      b('c', 1, 480, 535), // 8h-8h55, then a break: stays apart
+      b('d', 5, 835, 890), b('e', 5, 890, 990), b('f', 5, 990, 1045), // three in a row
+      b('g', 5, 780, 835, 'Q1'), // other weeks: stays apart
+    ]);
+    const show = keep.map((k) => `${k.weekday}:${k.start_min}-${k.end_min}:${k.parity}`).sort();
+    expect(show).toEqual(['1:480-535:all', '1:600-715:all', '5:780-835:Q1', '5:835-1045:all']);
+    expect(remove.sort()).toEqual(['b', 'e', 'f']);
+  });
+});

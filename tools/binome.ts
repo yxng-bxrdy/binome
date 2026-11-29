@@ -11,11 +11,11 @@
 //
 // Keys come from ~/.config/binome/env (SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY). Never commit them.
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { LEVEL_WORDS, recommend } from '../src/lib/engine.ts';
+import { LEVEL_WORDS, mergeBlocks, recommend } from '../src/lib/engine.ts';
 import type { Activity, Task, World } from '../src/lib/types.ts';
 
 const env: Record<string, string> = {};
@@ -131,6 +131,17 @@ switch (cmd) {
     // a new version is online: tell both, with what changed
     await log('update', `Binôme est à jour : ${a1}. Ferme et rouvre l'appli pour avoir la nouvelle version.`, null, 'both');
     console.log('Prévenus.');
+    break;
+  }
+  case 'simplifier': {
+    // join classes that follow each other (after someone typed them one by one); a backup is saved first
+    const w = await world();
+    writeFileSync(`private/backup-cours-${Date.now()}.json`, JSON.stringify(w.blocks, null, 1));
+    const { keep, remove } = mergeBlocks(w.blocks);
+    const changed = keep.filter((k) => w.blocks.find((b) => b.id === k.id)?.end_min !== k.end_min);
+    if (changed.length) await upsert('school_blocks', changed);
+    for (const id of remove) await rest(`school_blocks?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
+    console.log(`${w.blocks.length} cours avant, ${keep.length} après (${remove.length} regroupés).`);
     break;
   }
   case 'guide': {

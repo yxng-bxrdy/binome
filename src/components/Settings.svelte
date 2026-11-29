@@ -1,6 +1,7 @@
 <script lang="ts">
   import { backend, store } from '../lib/store.svelte.ts';
   import { releaseDate, version } from '../lib/version.svelte.ts';
+  import TimetableEditor from './TimetableEditor.svelte';
   import { fmtMin, mondayOf, parityOf, ymd } from '../lib/engine.ts';
   import { fromTimeInput, longDate, toTimeInput, uid } from '../lib/format.ts';
   import type { Parity, SchoolBlock, Slug } from '../lib/types.ts';
@@ -34,30 +35,6 @@
     await navigator.clipboard.writeText(agenda.replace(/^webcal/, 'https'));
     copied = true;
     setTimeout(() => (copied = false), 2000);
-  }
-
-  // ---- whose timetable
-  let whose = $state<Slug>(store.me ?? 'raphael');
-  const blocks = $derived(
-    store.data.blocks.filter((b) => b.member === whose).sort((a, b) => a.weekday - b.weekday || a.start_min - b.start_min),
-  );
-  const byDay = $derived([1, 2, 3, 4, 5, 6].map((d) => ({ d, list: blocks.filter((b) => b.weekday === d) })).filter((x) => x.d <= 5 || x.list.length));
-  const parityWord = (p: Parity) => (p === 'all' ? 'chaque semaine' : p === 'Q1' ? 'semaines 1' : 'semaines 2');
-
-  let adding = $state<number | null>(null);
-  let nFrom = $state('08:00');
-  let nTo = $state('09:00');
-  let nParity = $state<Parity>('all');
-  function addBlock(day: number) {
-    const s = fromTimeInput(nFrom);
-    const e = fromTimeInput(nTo);
-    if (e <= s) return;
-    store.saveBlock({ id: uid(), member: whose, weekday: day, start_min: s, end_min: e, parity: nParity, label: 'Cours' });
-    adding = null;
-  }
-  function changeTime(b: SchoolBlock, which: 'start_min' | 'end_min', v: string) {
-    const next = { ...b, [which]: fromTimeInput(v) };
-    if (next.end_min > next.start_min) store.saveBlock(next);
   }
 
   // ---- weeks
@@ -144,52 +121,7 @@
 
   <section>
     <h2>Emplois du temps</h2>
-    <div class="choices" role="group" aria-label="Emploi du temps de">
-      {#each store.data.members as m (m.slug)}
-        <button aria-pressed={whose === m.slug} onclick={() => (whose = m.slug)}><span class="dot {m.slug}"></span>&nbsp;{m.name}</button>
-      {/each}
-    </div>
-    <div class="days">
-      {#each byDay as { d, list } (d)}
-        <div class="day">
-          <h3>{DAYS[d]}</h3>
-          <ul>
-            {#each list as b (b.id)}
-              <li>
-                <input class="time tabular" type="time" step="300" value={toTimeInput(b.start_min)} onchange={(e) => changeTime(b, 'start_min', e.currentTarget.value)} aria-label="Début" />
-                <span aria-hidden="true">-</span>
-                <input class="time tabular" type="time" step="300" value={toTimeInput(b.end_min)} onchange={(e) => changeTime(b, 'end_min', e.currentTarget.value)} aria-label="Fin" />
-                <select class="parity" value={b.parity} onchange={(e) => store.saveBlock({ ...b, parity: e.currentTarget.value as Parity })} aria-label="Quelles semaines">
-                  <option value="all">toutes</option>
-                  <option value="Q1">sem. 1</option>
-                  <option value="Q2">sem. 2</option>
-                </select>
-                <button class="x" onclick={() => store.removeBlock(b.id)} aria-label="Retirer {fmtMin(b.start_min)}-{fmtMin(b.end_min)}, {parityWord(b.parity)}">
-                  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
-                </button>
-              </li>
-            {:else}
-              <li class="muted">Pas cours</li>
-            {/each}
-          </ul>
-          {#if adding === d}
-            <div class="add">
-              <input class="time tabular" type="time" step="300" bind:value={nFrom} aria-label="Début" />
-              <span aria-hidden="true">-</span>
-              <input class="time tabular" type="time" step="300" bind:value={nTo} aria-label="Fin" />
-              <select class="parity" bind:value={nParity} aria-label="Quelles semaines">
-                <option value="all">toutes</option>
-                <option value="Q1">sem. 1</option>
-                <option value="Q2">sem. 2</option>
-              </select>
-              <button class="btn btn-ink" onclick={() => addBlock(d)}>Ajouter</button>
-            </div>
-          {:else}
-            <button class="btn btn-quiet left" onclick={() => (adding = d)}>Ajouter un cours</button>
-          {/if}
-        </div>
-      {/each}
-    </div>
+    <TimetableEditor />
   </section>
 
   <section>

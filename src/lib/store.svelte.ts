@@ -2,7 +2,7 @@
 // activity line, and pushes a notification to whoever needs to know.
 
 import { makeBackend, VAPID_PUBLIC_KEY, type Snapshot } from './backend.ts';
-import { LEVEL_WORDS, rateSlot, recommend, type Rating } from './engine.ts';
+import { LEVEL_WORDS, mergeBlocks, rateSlot, recommend, type Rating } from './engine.ts';
 import { nameOf, uid, when } from './format.ts';
 import type { Activity, CallGuide, Member, SchoolBlock, Settings, Slug, Task, TimeException, World } from './types.ts';
 
@@ -336,6 +336,18 @@ class Store {
   async saveBlock(b: SchoolBlock) {
     try {
       await backend.upsert('school_blocks', $state.snapshot(b));
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  /** Join a person's classes that follow each other without a break. */
+  async tidyBlocks(member: Slug) {
+    try {
+      const { keep, remove } = mergeBlocks(this.data.blocks.filter((b) => b.member === member));
+      const changed = keep.filter((k) => this.data.blocks.find((b) => b.id === k.id)?.end_min !== k.end_min);
+      for (const b of changed) await backend.upsert('school_blocks', b);
+      for (const id of remove) await backend.remove('school_blocks', id);
     } catch (e) {
       this.fail(e);
     }

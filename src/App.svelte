@@ -425,6 +425,9 @@
     justify-items: end;
     gap: 0.6rem;
   }
+  .fabwrap[hidden] {
+    display: none;
+  }
   .fab {
     display: grid;
     place-items: center;

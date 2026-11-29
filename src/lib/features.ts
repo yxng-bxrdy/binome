@@ -18,7 +18,7 @@ export interface FeatureGroup {
   items: Feature[];
 }
 
-export const FEATURES_VERSION = '2026-11-29e';
+export const FEATURES_VERSION = '2026-11-29f';
 
 export const FEATURES: FeatureGroup[] = [
   {
@@ -43,6 +43,13 @@ export const FEATURES: FeatureGroup[] = [
         where: 'Bouton + en bas à droite.',
         whereDesktop: 'Bouton « Ajouter » dans la colonne de gauche, ou touche un jour.',
         go: 'occupe',
+      },
+      {
+        title: 'Modifier ton emploi du temps',
+        text: 'Choisis la semaine 1 ou 2 pour voir tes cours comme tu les vis, avec une barre par jour de 8h à 18h. Touche un cours pour changer ses heures ou ses semaines, ou ajoute-en un. Deux cours qui se suivent sans pause sont regroupés tout seuls.',
+        where: 'Réglages, « Emplois du temps ».',
+        go: 'reglages',
+        added: '2026-11-29',
       },
       {
         title: 'Semaines 1 et 2, vacances',
