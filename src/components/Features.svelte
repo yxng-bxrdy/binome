@@ -5,16 +5,24 @@
 
   let { ongo, seenBefore }: { ongo: (g: Go) => void; seenBefore: string } = $props();
   const isNew = (added?: string) => !!added && (!seenBefore || added >= seenBefore.slice(0, 10));
+
+  // same rule as the layout: large screen (Mac) or phone
+  const mq = matchMedia('(min-width: 900px)');
+  let desktop = $state(mq.matches);
+  mq.addEventListener('change', (e) => (desktop = e.matches));
+  const groups = $derived(
+    FEATURES.map((g) => ({ ...g, items: g.items.filter((f) => !f.device || f.device === (desktop ? 'desktop' : 'phone')) })).filter((g) => g.items.length),
+  );
 </script>
 
 <section class="features">
   <h2>Ce que fait Binôme</h2>
   <p class="lede">
-    Toutes les fonctions, et où les trouver.
+    Toutes les fonctions {desktop ? 'sur ordinateur' : 'sur téléphone'}, et où les trouver.
     {#if version.current.builtAt}<br /><span class="ver">Dernière mise à jour : {releaseDate(version.current.builtAt)}{#if version.upToDate}, c'est la version la plus récente{/if}.</span>{/if}
   </p>
 
-  {#each FEATURES as group}
+  {#each groups as group}
     <div class="group">
       <h3>{group.title}</h3>
       <ul>
@@ -26,8 +34,9 @@
             </div>
             <p>{f.text}</p>
             {#if f.where || f.go}
+              {@const where = desktop && f.whereDesktop ? f.whereDesktop : f.where}
               <div class="where">
-                {#if f.where}<span>{f.where}</span>{/if}
+                {#if where}<span>{where}</span>{/if}
                 {#if f.go}<button class="btn btn-quiet go" onclick={() => ongo(f.go!)}>Y aller</button>{/if}
               </div>
             {/if}

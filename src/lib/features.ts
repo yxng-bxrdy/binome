@@ -9,6 +9,8 @@ export interface Feature {
   where?: string;
   go?: Go;
   added?: string; // YYYY-MM-DD, for the "Nouveau" tag
+  device?: 'phone' | 'desktop'; // only shown on that kind of screen
+  whereDesktop?: string; // where to find it on a large screen, when different
 }
 
 export interface FeatureGroup {
@@ -24,19 +26,22 @@ export const FEATURES: FeatureGroup[] = [
     items: [
       {
         title: 'Ta journée en clair',
-        text: "Sur iPhone, un jour à la fois : toi à gauche, l’autre à droite, chaque cours écrit avec ses heures. La bande jaune montre quand vous êtes libres tous les deux.",
+        device: 'phone',
+        text: "Un jour à la fois : toi à gauche, l’autre à droite, chaque cours écrit avec ses heures. La bande jaune montre quand vous êtes libres tous les deux.",
         where: 'Semaine. Touche un jour en haut, ou glisse à gauche ou à droite.',
         go: 'semaine',
       },
       {
-        title: 'La semaine sur Mac',
-        text: 'Sur un grand écran, toute la semaine avec deux colonnes par jour, et la liste « À placer » à côté.',
+        title: 'Toute la semaine',
+        device: 'desktop',
+        text: 'Toute la semaine avec deux colonnes par jour (toi à gauche, l’autre à droite), et la liste « À placer » à côté. Le bouton « Libres tous les deux » ajoute les bandes jaunes. Touche un jour pour voir son détail.',
         go: 'semaine',
       },
       {
         title: 'Je suis occupé, un cours est annulé',
         text: "Bloque un moment (une fois ou chaque semaine), ou libère un cours annulé. L’autre est prévenu, et les conseils en tiennent compte tout de suite.",
         where: 'Bouton + en bas à droite.',
+        whereDesktop: 'Bouton « Ajouter » dans la colonne de gauche, ou touche un jour.',
         go: 'occupe',
       },
       {
@@ -54,6 +59,7 @@ export const FEATURES: FeatureGroup[] = [
         title: 'Les meilleurs moments',
         text: "Pour chaque événement, l’appli propose les 3 meilleurs moments. Pour un appel « le premier libre », tu peux voir les meilleurs, ou seulement les tiens, ou seulement ceux de l’autre.",
         where: 'À placer, puis touche un événement.',
+        whereDesktop: 'Dans la liste « À placer » à droite de la semaine, touche un événement.',
         go: 'placer',
         added: '2026-11-29',
       },
@@ -81,6 +87,7 @@ export const FEATURES: FeatureGroup[] = [
         title: 'Ajouter un événement',
         text: 'Un appel, une réunion ou autre chose, avec sa durée, qui s’en occupe, une date limite et un numéro.',
         where: 'Bouton +, « Nouvel événement ».',
+        whereDesktop: 'Bouton « Ajouter » dans la colonne de gauche.',
         go: 'nouveau',
       },
     ],
@@ -137,7 +144,8 @@ export const FEATURES: FeatureGroup[] = [
       {
         title: 'Prévenu quand ça bouge',
         text: "Demande reçue, acceptée ou refusée, créneau annulé, moment conseillé : une notification sur l’iPhone et le Mac.",
-        where: 'Réglages, « Activer sur cet appareil ».',
+        where: 'Réglages, « Activer sur cet appareil ». Sur iPhone, ajoute d’abord Binôme à l’écran d’accueil.',
+        whereDesktop: 'Réglages, « Activer sur cet appareil ». Sur Mac, dans Safari ou Chrome.',
         go: 'reglages',
       },
       {
