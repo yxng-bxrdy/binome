@@ -9,7 +9,7 @@ Une petite appli à deux pour placer les appels et les rendez-vous dans deux emp
 
 ## Technique
 
-- Interface : Svelte 5 + Vite, appli installable (PWA), hébergée sur GitHub Pages.
+- Interface : Svelte 5 + Vite, appli installable (PWA), hébergée sur GitHub Pages (`tools/deploy.sh`).
 - Données : Supabase (Postgres + règles d'accès), notifications Web Push par des fonctions Supabase.
 - Le moteur de créneaux est dans `src/lib/engine.ts` (tests : `npm test`).
 - `tools/binome.ts` permet à Claude de lire et modifier les données (clés dans `~/.config/binome/env`, jamais dans ce dépôt).
