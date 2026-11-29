@@ -48,7 +48,8 @@ class Version {
     } catch {
       /* the page reload is what matters */
     }
-    location.reload();
+    // a new address makes sure the browser fetches the new page instead of a kept copy
+    location.replace(`${import.meta.env.BASE_URL}?v=${this.latest?.build ?? Date.now()}`);
   }
 }
 

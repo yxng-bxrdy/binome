@@ -1,5 +1,5 @@
 // Binôme service worker: works offline for the shell, shows push notifications.
-const CACHE = 'binome-v1';
+const CACHE = 'binome-v2';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './manifest.webmanifest'])).then(() => self.skipWaiting()));
@@ -17,7 +17,8 @@ self.addEventListener('fetch', (e) => {
   // Pages: network first so updates arrive; files with a hash: cache first.
   if (e.request.mode === 'navigate') {
     e.respondWith(
-      fetch(e.request)
+      // always ask the server (GitHub keeps pages 10 minutes otherwise), fall back to the saved copy offline
+      fetch(new Request(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }))
         .then((r) => {
           const copy = r.clone();
           caches.open(CACHE).then((c) => c.put('./', copy));

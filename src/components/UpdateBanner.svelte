@@ -8,7 +8,7 @@
   <div class="banner" role="status" transition:fly={{ y: -30, duration: 250 }}>
     <p>
       <b>Nouvelle version de Binôme</b>
-      <span>Mise en ligne le {releaseDate(version.latest.builtAt)}{#if version.latest.note} : {version.latest.note}{/if}.</span>
+      <span>Mise en ligne le {releaseDate(version.latest.builtAt) + (version.latest.note ? ` : ${version.latest.note}` : '')}.</span>
     </p>
     <button class="btn btn-ink" onclick={() => version.update()}>Mettre à jour</button>
   </div>
