@@ -81,6 +81,14 @@ export function minutesOf(ms: number): number {
   return d.getHours() * 60 + d.getMinutes();
 }
 
+/** "15 min", "1 h", "1 h 30" */
+export function fmtGap(min: number): string {
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
+}
+
 export function fmtMin(min: number): string {
   const h = Math.floor(min / 60);
   const m = min % 60;
@@ -225,6 +233,20 @@ function scoreFor(world: World, task: Task, start: number, member: Slug | 'both'
     if (tight < 5) add(-15, `${name(p)} n'a aucune marge avec ${gapBefore < gapAfter ? 'ce qui précède' : 'ce qui suit'}`);
     else if (tight < 10) add(-7, `Moins de 10 minutes de marge pour ${name(p)}`);
     else if (tight >= 15 && Number.isFinite(tight)) add(5, 'Au moins 15 min de battement avant et après');
+
+    // 2b. How long is the gap between two classes? A 15 min break at school leaves no quiet
+    // place to call from; an hour or more does.
+    const solid = busy.filter((b) => b.source !== 'evenement');
+    const prevSolid = solid.filter((b) => b.end <= start).at(-1);
+    const nextSolid = solid.find((b) => b.start >= end);
+    if (prevSolid && nextSolid) {
+      const gap = Math.round((nextSolid.start - prevSolid.end) / 60_000);
+      const g = fmtGap(gap);
+      if (gap < 20) add(-60, `Simple pause de ${g} entre deux cours : impossible de s'isoler pour ${task.kind === 'appel' ? 'appeler' : 'ça'}`);
+      else if (gap < 45) add(-50, `Seulement ${g} de trou : trop court pour s'installer`);
+      else if (gap < 60) add(-15, `${g} de trou : un peu juste`);
+      else add(10, `Trou de ${g} : le temps de s'installer`);
+    }
 
     // 3. Grouping calls one after the other
     if (task.kind === 'appel') {

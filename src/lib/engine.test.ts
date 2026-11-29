@@ -168,3 +168,45 @@ describe('requests', () => {
     expect(r.conflict).toBe(true);
   });
 });
+
+describe('size of the gap between two classes', () => {
+  function withBreak(): World {
+    const w = world();
+    // Tuesday: class 8h-10h, a 15 min break, class 10h15-12h, then a 1h30 gap, class 13h30-15h
+    w.blocks.push(
+      { id: 'm1', member: 'raphael', weekday: 2, start_min: 8 * 60, end_min: 10 * 60, parity: 'all', label: 'Cours' },
+      { id: 'm2', member: 'raphael', weekday: 2, start_min: 10 * 60 + 15, end_min: 12 * 60, parity: 'all', label: 'Cours' },
+      { id: 'm3', member: 'raphael', weekday: 2, start_min: 13 * 60 + 30, end_min: 15 * 60, parity: 'all', label: 'Cours' },
+      { id: 'm4', member: 'raphael', weekday: 2, start_min: 15 * 60 + 40, end_min: 17 * 60, parity: 'all', label: 'Cours' },
+    );
+    return w;
+  }
+
+  it('a call squeezed into a 15 min break is very bad', () => {
+    const r = rateSlot(withBreak(), call({ duration_min: 10 }), at('2026-12-01', 10 * 60 + 2), SUNDAY_NIGHT);
+    expect(r.conflict).toBe(false);
+    expect(r.level).toBe(1);
+    expect(r.reasons.some((x) => x.text.includes('15 min'))).toBe(true);
+  });
+
+  it('a call in a 40 min gap is bad', () => {
+    const r = rateSlot(withBreak(), call({ duration_min: 15 }), at('2026-12-01', 15 * 60 + 10), SUNDAY_NIGHT);
+    expect(r.level).toBeLessThanOrEqual(2);
+  });
+
+  it('a gap of an hour or more is preferred', () => {
+    const w = withBreak();
+    const big = rateSlot(w, call(), at('2026-12-01', 12 * 60 + 30), SUNDAY_NIGHT); // lunch gap 1h30
+    const small = rateSlot(w, call({ duration_min: 10 }), at('2026-12-01', 10 * 60 + 2), SUNDAY_NIGHT);
+    expect(big.score).toBeGreaterThan(small.score + 30);
+    expect(big.reasons.some((x) => x.text.includes('1 h 30'))).toBe(true);
+  });
+
+  it('suggestions never land in a short break', () => {
+    const recos = recommend(withBreak(), call({ assignee: 'raphael', duration_min: 10 }), SUNDAY_NIGHT, 5);
+    for (const r of recos) {
+      const m = new Date(r.start).getHours() * 60 + new Date(r.start).getMinutes();
+      if (ymd(r.start) === '2026-12-01') expect(m >= 10 * 60 && m < 10 * 60 + 15).toBe(false);
+    }
+  });
+});
