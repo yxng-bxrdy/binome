@@ -111,8 +111,8 @@
           {#each busy[li] as b}
             {#if b.source === 'evenement'}
               {@const t = store.data.tasks.find((x) => x.id === b.taskId)}
-              <button class="event {p}" style="top: {y(b.start)}px; min-height: {Math.max(h(b.start, b.end), 40)}px" onclick={() => open(b.taskId)}>
-                <span class="emeta tabular">{hour(b.start)}{#if t?.level}<Signal level={t.level as 1 | 2 | 3 | 4 | 5} word={false} size="s" />{/if}</span>
+              <button class="event {p}" class:waiting={t?.status === 'requested'} style="top: {y(b.start)}px; min-height: {Math.max(h(b.start, b.end), 40)}px" onclick={() => open(b.taskId)}>
+                <span class="emeta tabular">{hour(b.start)}{#if t?.status === 'requested'}, en attente{/if}{#if t?.level}<Signal level={t.level as 1 | 2 | 3 | 4 | 5} word={false} size="s" />{/if}</span>
                 <span class="etitle">{b.label}</span>
               </button>
             {:else}
@@ -341,6 +341,15 @@
   }
   .event.noan {
     border-left: 4px solid var(--blue);
+  }
+  .event.waiting {
+    background: var(--paper);
+    color: var(--ink);
+    outline: 1.5px dashed var(--ink);
+    outline-offset: -1.5px;
+  }
+  .event.waiting .emeta :global(.signal) {
+    color: var(--ink);
   }
   .etitle {
     font-weight: 600;

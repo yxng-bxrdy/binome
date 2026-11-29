@@ -21,7 +21,7 @@
 
   const booked = $derived(
     store.data.tasks
-      .filter((t) => t.status === 'booked' && (!onlyMine || visible(t)))
+      .filter((t) => (t.status === 'booked' || t.status === 'requested') && (!onlyMine || visible(t)))
       .sort((a, b) => (a.slot_start ?? '').localeCompare(b.slot_start ?? '')),
   );
 
@@ -80,7 +80,7 @@
   {/if}
 
   {#if booked.length}
-    <h2 class="sub">Réservés</h2>
+    <h2 class="sub">Réservés et demandés</h2>
     <ul>
       {#each booked as t (t.id)}
         <li>
@@ -88,7 +88,7 @@
             <span class="dot {t.slot_member ?? t.assignee}" aria-hidden="true"></span>
             <span class="main">
               <span class="title">{t.title}</span>
-              <span class="meta tabular">{when(Date.parse(t.slot_start!), store.now)}, {whoLabel(store.data.members, t.slot_member ?? t.assignee, store.me)}</span>
+              <span class="meta tabular">{when(Date.parse(t.slot_start!), store.now)}, {whoLabel(store.data.members, t.slot_member ?? t.assignee, store.me)}{#if t.status === 'requested'}, <em class="wait">{t.booked_by === store.me ? 'en attente de réponse' : 'à accepter'}</em>{/if}</span>
             </span>
             {#if t.level}<span class="best"><Signal level={t.level as 1 | 2 | 3 | 4 | 5} word={false} size="s" /></span>{/if}
           </button>
@@ -215,6 +215,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .wait {
+    font-style: normal;
+    font-weight: 600;
+    color: var(--ink);
   }
   .best {
     display: grid;

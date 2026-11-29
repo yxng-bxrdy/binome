@@ -5,6 +5,7 @@
   import { store } from '../lib/store.svelte.ts';
   import { duration, fromTimeInput, hour, longDate, toTimeInput, when, whoLabel } from '../lib/format.ts';
   import type { Slug, Task } from '../lib/types.ts';
+  import RequestCard from './RequestCard.svelte';
   import Signal from './Signal.svelte';
 
   let { task, onclose, onrecos }: { task: Task; onclose: () => void; onrecos: (r: Rating[]) => void } = $props();
@@ -29,10 +30,14 @@
   let stamp = $state(false);
 
   async function book(r: Rating) {
-    stamp = true;
-    await store.book(t, r);
+    stamp = !store.needsAnswer(r.member);
+    await store.place(t, r);
     setTimeout(() => (stamp = false), 900);
   }
+  // for yourself you book; for the other person (or both) you send a request
+  const otherName = $derived(store.other ? store.name(store.other) : "l'autre");
+  const actionLabel = (r: Rating) =>
+    !store.needsAnswer(r.member) ? 'Réserver ce moment' : r.member === 'both' ? `Proposer à ${otherName} (pour vous deux)` : `Proposer à ${otherName}`;
 
   const who = $derived(t.slot_member ?? t.assignee);
   // "How did it go?" only makes sense from a few minutes before the slot.
@@ -117,7 +122,8 @@
                   <li class:minus={reason.effect < 0}>{reason.text}</li>
                 {/each}
               </ul>
-              <button class="btn btn-ink" onclick={() => book(r)}>Réserver ce moment</button>
+              <button class="btn btn-ink" onclick={() => book(r)}>{actionLabel(r)}</button>
+              {#if store.needsAnswer(r.member)}<p class="muted small">{otherName} devra accepter.</p>{/if}
             </div>
           {/if}
         </li>
@@ -148,10 +154,22 @@
             </ul>
           </div>
           <button class="btn {picked.level <= 2 ? 'btn-line' : 'btn-ink'}" onclick={() => book(picked)}>
-            {picked.level <= 2 ? `Réserver quand même (${LEVEL_WORDS[picked.level].toLowerCase()})` : 'Réserver ce moment'}
+            {actionLabel(picked)}{picked.level <= 2 ? ` quand même (${LEVEL_WORDS[picked.level].toLowerCase()})` : ''}
           </button>
         {/if}
       </div>
+    {/if}
+  {:else if t.status === 'requested' && t.slot_start}
+    {#if t.booked_by === store.me}
+      <div class="booked waiting">
+        <p class="slot">
+          <span class="big tabular">{when(Date.parse(t.slot_start), store.now)}</span>
+          <span>En attente de la réponse de {otherName}</span>
+        </p>
+      </div>
+      <button class="btn btn-quiet choose" onclick={() => store.cancelRequest(t)}>Retirer la demande</button>
+    {:else}
+      <RequestCard task={t} ondone={onclose} />
     {/if}
   {:else if t.status === 'done'}
     <p class="muted">C'est fait.</p>
@@ -180,6 +198,8 @@
   .phone {
     justify-self: start;
     font-weight: 600;
+    color: var(--ink);
+    text-decoration: none;
   }
   .notes {
     white-space: pre-line;
@@ -318,6 +338,14 @@
     line-height: 1.05;
     color: var(--ink);
     font-variation-settings: 'wdth' 85;
+  }
+  .booked.waiting {
+    box-shadow: inset 0 0 0 1.5px var(--ink);
+    border: 0;
+    background: repeating-linear-gradient(135deg, var(--paper-2) 0 8px, transparent 8px 16px);
+  }
+  .small {
+    font-size: 0.85rem;
   }
   .warn {
     color: var(--bad);

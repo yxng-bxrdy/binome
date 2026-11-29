@@ -158,6 +158,78 @@ class Store {
     }
   }
 
+  /** A slot for the other person (or for both) is a request they accept or refuse. */
+  needsAnswer(member: Slug | 'both' | 'any'): boolean {
+    return member !== this.me;
+  }
+
+  /** Book for yourself, or send a request when the slot is for the other person or both. */
+  async place(t: Task, r: Rating) {
+    if (this.needsAnswer(r.member)) return this.request(t, r);
+    return this.book(t, r);
+  }
+
+  async request(t: Task, r: Rating) {
+    try {
+      await backend.upsert('tasks', {
+        ...$state.snapshot(t),
+        status: 'requested',
+        slot_start: new Date(r.start).toISOString(),
+        slot_member: r.member,
+        level: r.level,
+        booked_by: this.me,
+        updated_at: new Date().toISOString(),
+      });
+      const forWhom = r.member === 'both' ? 'pour vous deux ' : '';
+      if (this.other)
+        await this.log('request', `${this.name(this.me!)} te propose « ${t.title} » ${forWhom}${when(r.start)} (${LEVEL_WORDS[r.level].toLowerCase()}). Accepte ou refuse dans l'appli.`, t.id, this.other);
+      this.say(`Demande envoyée à ${this.other ? this.name(this.other) : "l'autre"}.`);
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  /** Requests waiting for my answer. */
+  get inbox(): Task[] {
+    return this.data.tasks
+      .filter((t) => t.status === 'requested' && t.booked_by !== this.me && (t.slot_member === this.me || t.slot_member === 'both'))
+      .sort((a, b) => (a.slot_start ?? '').localeCompare(b.slot_start ?? ''));
+  }
+
+  async accept(t: Task) {
+    try {
+      await backend.upsert('tasks', { ...$state.snapshot(t), status: 'booked', updated_at: new Date().toISOString() });
+      if (t.booked_by && t.booked_by !== this.me)
+        await this.log('accepted', `${this.name(this.me!)} a accepté « ${t.title} » ${when(Date.parse(t.slot_start!))}.`, t.id, t.booked_by);
+      this.say(`C'est noté : ${when(Date.parse(t.slot_start!))}.`);
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  async refuse(t: Task, reason: string) {
+    const was = t.slot_start ? when(Date.parse(t.slot_start)) : '';
+    try {
+      await backend.upsert('tasks', { ...$state.snapshot(t), status: 'pending', slot_start: null, slot_member: null, level: null, booked_by: null, updated_at: new Date().toISOString() });
+      const why = reason.trim() ? ` : « ${reason.trim()} ».` : '.';
+      if (t.booked_by && t.booked_by !== this.me)
+        await this.log('refused', `${this.name(this.me!)} a refusé « ${t.title} » ${was}${why} C'est de nouveau à placer.`, t.id, t.booked_by);
+      this.say('Refus envoyé. La tâche revient dans « À placer ».');
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  async cancelRequest(t: Task) {
+    try {
+      await backend.upsert('tasks', { ...$state.snapshot(t), status: 'pending', slot_start: null, slot_member: null, level: null, booked_by: null, updated_at: new Date().toISOString() });
+      if (this.other) await this.log('cancelled', `${this.name(this.me!)} a retiré sa demande pour « ${t.title} ».`, t.id, this.other);
+      this.say('Demande retirée.');
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
   async unbook(t: Task) {
     const was = t.slot_start ? when(Date.parse(t.slot_start)) : '';
     try {

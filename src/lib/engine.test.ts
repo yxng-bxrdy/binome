@@ -159,3 +159,12 @@ describe('planAll', () => {
     expect(new Set(starts).size).toBe(4);
   });
 });
+
+describe('requests', () => {
+  it('a slot waiting for an answer is held like a booking', () => {
+    const w = world();
+    w.tasks.push(call({ id: 'asked', status: 'requested', slot_start: new Date(at('2026-12-01', 15 * 60)).toISOString(), slot_member: 'noan' }));
+    const r = rateSlot(w, call({ id: 'new', assignee: 'noan' }), at('2026-12-01', 15 * 60), SUNDAY_NIGHT);
+    expect(r.conflict).toBe(true);
+  });
+});

@@ -6,6 +6,7 @@
   import Busy from './components/Busy.svelte';
   import Day from './components/Day.svelte';
   import DayView from './components/DayView.svelte';
+  import Inbox from './components/Inbox.svelte';
   import Feed from './components/Feed.svelte';
   import NewTask from './components/NewTask.svelte';
   import Pending from './components/Pending.svelte';
@@ -43,6 +44,14 @@
   let creating = $state(false);
   let busyDay = $state<string | null>(null);
   let menu = $state(false);
+
+  // Requests for me: a full page on arrival. "Plus tard" hides it until the app is opened again
+  // or a new request comes in.
+  let dismissed = $state<string[]>([]);
+  const showInbox = $derived(store.phase === 'ready' && store.inbox.some((t) => !dismissed.includes(t.id + t.updated_at)));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') dismissed = [];
+  });
 
   store.start().then(() => {
     const id = params.get('tache');
@@ -200,6 +209,10 @@
   <Sheet open={!!busyDay} onclose={() => (busyDay = null)} title="Mon emploi du temps change">
     {#if busyDay}<Busy day={busyDay} />{/if}
   </Sheet>
+{/if}
+
+{#if showInbox}
+  <Inbox onlater={() => (dismissed = store.inbox.map((t) => t.id + t.updated_at))} />
 {/if}
 
 {#if store.toast}

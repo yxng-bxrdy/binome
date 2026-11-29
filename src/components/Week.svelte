@@ -36,7 +36,7 @@
       const ink = people.flatMap((p) => busyFor(store.world, p, day).filter((b) => b.source !== 'evenement'));
       const dayStart = at(day, 0);
       const events = store.data.tasks
-        .filter((t) => t.status === 'booked' && t.slot_start && Date.parse(t.slot_start) >= dayStart && Date.parse(t.slot_start) < dayStart + 86_400_000)
+        .filter((t) => (t.status === 'booked' || t.status === 'requested') && t.slot_start && Date.parse(t.slot_start) >= dayStart && Date.parse(t.slot_start) < dayStart + 86_400_000)
         .map((t) => ({ t, s: Date.parse(t.slot_start!), e: Date.parse(t.slot_start!) + t.duration_min * 60_000 }));
       const marks = recos.map((r, i) => ({ r, i })).filter(({ r }) => ymd(r.start) === day);
       const weekend = new Date(dayStart).getDay() % 6 === 0;
@@ -103,6 +103,7 @@
           {@const who = ev.t.slot_member ?? ev.t.assignee}
           <button
             class="event {who}"
+            class:waiting={ev.t.status === 'requested'}
             style="top: {top(ev.s)}%; height: max(36px, {height(ev.s, ev.e)}%)"
             onclick={(e) => (e.stopPropagation(), ontask(ev.t))}
             aria-label="{ev.t.title}, {hour(ev.s)}"
@@ -335,6 +336,12 @@
   .event.both {
     border-left: 3px solid var(--pink);
     border-right: 3px solid var(--blue);
+  }
+  .event.waiting {
+    background: var(--paper);
+    color: var(--ink);
+    outline: 1.5px dashed var(--ink);
+    outline-offset: -1.5px;
   }
   .etime {
     font-weight: 600;

@@ -9,6 +9,9 @@ const TITLES: Record<string, string> = {
   busy: 'Emploi du temps modifié',
   done: 'Fait',
   retry: 'À replacer',
+  request: 'Nouvelle demande',
+  accepted: 'Demande acceptée',
+  refused: 'Demande refusée',
 };
 
 Deno.serve(async (req) => {
@@ -32,7 +35,7 @@ Deno.serve(async (req) => {
     title: TITLES[a.type] ?? 'Binôme',
     body: a.message,
     tag: a.task_id ?? a.id,
-    url: a.task_id ? `./?tache=${a.task_id}` : './?vue=fil',
+    url: a.type === 'request' ? './' : a.task_id ? `./?tache=${a.task_id}` : './?vue=fil',
   });
   await db.from('activity').update({ pushed: true }).eq('id', a.id);
   return new Response(JSON.stringify({ sent }), { headers: { ...cors, 'content-type': 'application/json' } });

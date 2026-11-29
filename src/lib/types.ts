@@ -4,7 +4,7 @@ export type Slug = 'raphael' | 'noan';
 export type Assignee = Slug | 'any' | 'both';
 export type Parity = 'all' | 'Q1' | 'Q2';
 export type TaskKind = 'appel' | 'reunion' | 'autre';
-export type TaskStatus = 'pending' | 'booked' | 'done' | 'dropped';
+export type TaskStatus = 'pending' | 'requested' | 'booked' | 'done' | 'dropped';
 export type Level = 1 | 2 | 3 | 4 | 5; // 1 = très mauvais … 5 = très bon
 
 export interface Member {
@@ -61,14 +61,14 @@ export interface Task {
   level: Level | null;
   attempts: number;
   created_by: string | null;
-  booked_by: Slug | null;
+  booked_by: Slug | null; // who booked it, or who sent the request
   created_at: string;
   updated_at: string;
 }
 
 export interface Activity {
   id: string;
-  type: 'booked' | 'cancelled' | 'reco' | 'done' | 'added' | 'busy' | 'retry';
+  type: 'booked' | 'cancelled' | 'reco' | 'done' | 'added' | 'busy' | 'retry' | 'request' | 'accepted' | 'refused';
   actor: string; // slug or 'claude'
   task_id: string | null;
   message: string;

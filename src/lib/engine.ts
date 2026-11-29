@@ -137,7 +137,8 @@ export function busyFor(world: World, member: Slug, day: string, excludeTaskId?:
   const dayStart = at(day, 0);
   const dayEnd = dayStart + DAY_MS;
   for (const t of world.tasks) {
-    if (t.status !== 'booked' || !t.slot_start || t.id === excludeTaskId) continue;
+    // a slot waiting for an answer is held, so nobody plans on top of it
+    if ((t.status !== 'booked' && t.status !== 'requested') || !t.slot_start || t.id === excludeTaskId) continue;
     const who = t.slot_member ?? t.assignee;
     if (who !== member && who !== 'both') continue;
     const s = Date.parse(t.slot_start);
