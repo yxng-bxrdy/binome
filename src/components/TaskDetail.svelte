@@ -64,7 +64,7 @@
   {#if t.link && /^https:\/\//.test(t.link)}<a class="link" href={t.link} target="_blank" rel="noopener">Ouvrir la fiche</a>{/if}
 
   {#if t.status === 'booked' && t.slot_start}
-    <div class="booked" class:stamp>
+    <div class="booked" class:stamp style={current ? `--c: var(--l${current.level})` : undefined}>
       <p class="slot">
         <span class="big tabular">{when(Date.parse(t.slot_start), store.now)}</span>
         <span>pour {whoLabel(store.data.members, who, store.me)}{#if t.booked_by && t.booked_by !== store.me}, réservé par {store.name(t.booked_by)}{/if}</span>
@@ -108,7 +108,7 @@
       {#each recos as r, i (r.start + r.member)}
         <li class:open={open === i}>
           <button class="reco" aria-expanded={open === i} onclick={() => (open = open === i ? null : i)}>
-            <span class="n">{i + 1}</span>
+            <span class="n" style="--c: var(--l{r.level})">{i + 1}</span>
             <span class="rmain">
               <span class="rwhen tabular">{when(r.start, store.now)}</span>
               <span class="rwho">{r.member === 'both' ? 'tous les deux' : r.member === store.me ? 'toi' : store.name(r.member)}, jusqu'à {hour(r.end)}</span>
@@ -145,7 +145,7 @@
           </div>
         {/if}
         {#if picked}
-          <div class="verdict" class:bad={picked.level <= 2}>
+          <div class="verdict" style="--c: var(--l{picked.level})">
             <Signal level={picked.level} size="l" />
             <ul>
               {#each picked.reasons.slice(0, 3) as reason}
@@ -241,9 +241,9 @@
     place-items: center;
     width: 1.7rem;
     height: 1.7rem;
-    border-radius: 4px;
-    background: var(--marker);
-    color: #1f2440;
+    border-radius: 6px;
+    background: var(--c);
+    color: #fff;
     font-family: var(--font-display);
     font-weight: 800;
     transform: rotate(-3deg);
@@ -301,14 +301,18 @@
   .verdict {
     display: grid;
     gap: 0.5rem;
-    padding: 0.5rem 0;
+    padding: 0.75rem 0.9rem;
+    border-radius: var(--r-m);
+    border-left: 4px solid var(--c);
+    background: color-mix(in srgb, var(--c) 9%, transparent);
   }
   .booked {
     display: grid;
     gap: 0.75rem;
     padding: 1.1rem 1.1rem 1.2rem;
     border-radius: var(--r-m);
-    box-shadow: inset 0 0 0 1.5px var(--ink);
+    box-shadow: inset 0 0 0 1.5px var(--c, var(--ink));
+    background: color-mix(in srgb, var(--c, transparent) 8%, transparent);
     position: relative;
   }
   .booked.stamp {

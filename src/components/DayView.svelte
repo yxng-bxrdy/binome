@@ -111,7 +111,7 @@
           {#each busy[li] as b}
             {#if b.source === 'evenement'}
               {@const t = store.data.tasks.find((x) => x.id === b.taskId)}
-              <button class="event {p}" class:waiting={t?.status === 'requested'} style="top: {y(b.start)}px; min-height: {Math.max(h(b.start, b.end), 40)}px" onclick={() => open(b.taskId)}>
+              <button class="event {p}" class:waiting={t?.status === 'requested'} style:--c={t?.level ? `var(--l${t.level})` : 'var(--muted)'} class:compact={h(b.start, b.end) < 34} style="top: {y(b.start)}px; min-height: {Math.max(h(b.start, b.end), 26)}px" onclick={() => open(b.taskId)}>
                 <span class="emeta tabular">{hour(b.start)}{#if t?.status === 'requested'}, en attente{/if}{#if t?.level}<Signal level={t.level as 1 | 2 | 3 | 4 | 5} word={false} size="s" />{/if}</span>
                 <span class="etitle">{b.label}</span>
               </button>
@@ -132,6 +132,7 @@
       {#each marks as { r, i } (r.start + r.member)}
         <div
           class="mark"
+          style:--c="var(--l{r.level})"
           style="top: {y(r.start)}px; height: {Math.max(h(r.start, r.end), 26)}px; left: {r.member === 'both' ? '0' : r.member === lanes[0] ? '0' : '50%'}; width: {r.member === 'both' ? '100%' : '50%'}"
         >
           Conseil {i + 1}, {hour(r.start)}
@@ -325,6 +326,7 @@
     left: 3px;
     right: 3px;
     z-index: 3;
+    box-shadow: 0 0 0 2px var(--paper), inset -5px 0 0 var(--c);
     display: grid;
     align-content: start;
     gap: 2px;
@@ -333,7 +335,6 @@
     background: var(--ink);
     color: var(--paper);
     text-align: left;
-    box-shadow: 0 0 0 2px var(--paper);
     overflow: hidden;
   }
   .event.raphael {
@@ -341,6 +342,16 @@
   }
   .event.noan {
     border-left: 4px solid var(--blue);
+  }
+  .event.compact {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 3px 8px;
+  }
+  .event.compact .etitle {
+    -webkit-line-clamp: 1;
+    font-size: 0.75rem;
   }
   .event.waiting {
     background: var(--paper);
@@ -378,8 +389,8 @@
     place-items: center;
     padding: 0 6px;
     border-radius: 6px;
-    background: var(--marker);
-    color: #1f2440;
+    background: var(--c);
+    color: #fff;
     font-weight: 700;
     font-size: 0.78rem;
     box-shadow: 0 0 0 2px var(--paper);

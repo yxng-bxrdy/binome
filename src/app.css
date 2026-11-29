@@ -13,6 +13,12 @@
   --bad: #d4245b;
   --sheet: #f7f8f3;
   --blend: multiply;
+  /* placement ratings: 1 très mauvais … 5 très bon */
+  --l1: #d42a3c;
+  --l2: #e8661c;
+  --l3: #d99a00;
+  --l4: #5aa832;
+  --l5: #148a4b;
 
   --font-display: 'Bricolage Grotesque Variable', 'Avenir Next Condensed', system-ui, sans-serif;
   --font-ui: 'Instrument Sans Variable', system-ui, -apple-system, sans-serif;
@@ -41,6 +47,11 @@
     --bad: #ff5c86;
     --sheet: #20223e;
     --blend: screen;
+    --l1: #ff5a6a;
+    --l2: #ff8a45;
+    --l3: #ffc233;
+    --l4: #8fd85e;
+    --l5: #3ccf7e;
     color-scheme: dark;
   }
 }

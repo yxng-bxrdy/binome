@@ -94,7 +94,7 @@
         {/each}
 
         {#each c.marks as { r, i } (r.start + r.member)}
-          <span class="mark" style="top: {top(r.start)}%; height: max(18px, {height(r.start, r.end)}%)" aria-label="Conseil {i + 1} : {hour(r.start)}">
+          <span class="mark" style:--c="var(--l{r.level})" style="top: {top(r.start)}%; height: max(18px, {height(r.start, r.end)}%)" aria-label="Conseil {i + 1} : {hour(r.start)}">
             {i + 1}
           </span>
         {/each}
@@ -103,6 +103,7 @@
           {@const who = ev.t.slot_member ?? ev.t.assignee}
           <button
             class="event {who}"
+            style:--c={ev.t.level ? `var(--l${ev.t.level})` : 'var(--muted)'}
             class:waiting={ev.t.status === 'requested'}
             style="top: {top(ev.s)}%; height: max(36px, {height(ev.s, ev.e)}%)"
             onclick={(e) => (e.stopPropagation(), ontask(ev.t))}
@@ -287,8 +288,8 @@
     right: -2px;
     display: grid;
     place-items: center;
-    background: var(--marker);
-    color: #1f2440;
+    background: var(--c);
+    color: #fff;
     font-family: var(--font-display);
     font-weight: 800;
     font-size: 0.8rem;
@@ -325,7 +326,7 @@
     text-align: left;
     font-size: 0.62rem;
     line-height: 1.15;
-    box-shadow: 0 0 0 1.5px var(--paper);
+    box-shadow: 0 0 0 1.5px var(--paper), inset -4px 0 0 var(--c);
   }
   .event.raphael {
     border-left: 3px solid var(--pink);
