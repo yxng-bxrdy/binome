@@ -70,7 +70,7 @@ export interface Task {
 
 export interface Activity {
   id: string;
-  type: 'booked' | 'cancelled' | 'reco' | 'done' | 'added' | 'busy' | 'retry' | 'request' | 'accepted' | 'refused';
+  type: 'booked' | 'cancelled' | 'reco' | 'done' | 'added' | 'busy' | 'retry' | 'request' | 'accepted' | 'refused' | 'update';
   actor: string; // slug or 'claude'
   task_id: string | null;
   message: string;

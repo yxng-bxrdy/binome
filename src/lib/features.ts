@@ -16,7 +16,7 @@ export interface FeatureGroup {
   items: Feature[];
 }
 
-export const FEATURES_VERSION = '2026-11-29d';
+export const FEATURES_VERSION = '2026-11-29e';
 
 export const FEATURES: FeatureGroup[] = [
   {
@@ -139,6 +139,13 @@ export const FEATURES: FeatureGroup[] = [
         text: "Demande reçue, acceptée ou refusée, créneau annulé, moment conseillé : une notification sur l’iPhone et le Mac.",
         where: 'Réglages, « Activer sur cet appareil ».',
         go: 'reglages',
+      },
+      {
+        title: 'Toujours la dernière version',
+        text: 'Quand une nouvelle version est en ligne, un bandeau propose de mettre à jour, et une notification dit ce qui a changé. La date de ta version est dans Réglages.',
+        where: 'Réglages, « Version de l’appli ».',
+        go: 'reglages',
+        added: '2026-11-29',
       },
       {
         title: 'Rappel un quart d’heure avant',

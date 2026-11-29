@@ -22,6 +22,11 @@ const devSeed = (): Plugin => ({
 export default defineConfig({
   base: process.env.BINOME_BASE ?? '/',
   plugins: [svelte(), devSeed()],
+  // which version is running: set by tools/deploy.sh, "dev" otherwise
+  define: {
+    __BUILD__: JSON.stringify(process.env.BINOME_BUILD ?? 'dev'),
+    __BUILT_AT__: JSON.stringify(process.env.BINOME_BUILT_AT ?? ''),
+  },
   server: { port: 5199 },
   test: { include: ['src/**/*.test.ts'] },
 });

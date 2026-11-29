@@ -1,5 +1,6 @@
 <script lang="ts">
   import { backend, store } from '../lib/store.svelte.ts';
+  import { releaseDate, version } from '../lib/version.svelte.ts';
   import { fmtMin, mondayOf, parityOf, ymd } from '../lib/engine.ts';
   import { fromTimeInput, longDate, toTimeInput, uid } from '../lib/format.ts';
   import type { Parity, SchoolBlock, Slug } from '../lib/types.ts';
@@ -86,6 +87,26 @@
     <h2>Toi</h2>
     <p class="me"><span class="dot {store.me}"></span>{store.me ? store.name(store.me) : ''}</p>
     <button class="btn btn-quiet left" onclick={() => backend.signOut().then(() => location.reload())}>Déconnecter cet appareil</button>
+  </section>
+
+  <section>
+    <h2>Version de l'appli</h2>
+    {#if version.current.build === 'dev'}
+      <p>Version de développement (sur l'ordinateur de Claude).</p>
+    {:else}
+      <p>Cette version a été mise en ligne le <strong>{releaseDate(version.current.builtAt)}</strong>.</p>
+      {#if version.outdated && version.latest}
+        <p class="status old">Une version plus récente existe (mise en ligne le {releaseDate(version.latest.builtAt)}).</p>
+        <button class="btn btn-ink left" onclick={() => version.update()}>Mettre à jour maintenant</button>
+      {:else if version.upToDate}
+        <p class="status ok">C'est la dernière version.</p>
+      {:else if version.failed}
+        <p class="status">Impossible de vérifier sans connexion.</p>
+      {/if}
+      <button class="btn btn-quiet left" onclick={() => version.check()} disabled={version.checking}>
+        {version.checking ? 'Vérification…' : 'Vérifier maintenant'}
+      </button>
+    {/if}
   </section>
 
   <section>
@@ -239,6 +260,16 @@
   }
   .small {
     font-size: 0.85rem;
+  }
+  .status {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .status.ok {
+    color: var(--l5);
+  }
+  .status.old {
+    color: var(--l2);
   }
   .tip {
     padding: 0.8rem 1rem;

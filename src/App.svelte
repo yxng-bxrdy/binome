@@ -9,6 +9,8 @@
   import Inbox from './components/Inbox.svelte';
   import CallScreen from './components/CallScreen.svelte';
   import Features from './components/Features.svelte';
+  import UpdateBanner from './components/UpdateBanner.svelte';
+  import { version } from './lib/version.svelte.ts';
   import { FEATURES_VERSION, type Go } from './lib/features.ts';
   import Feed from './components/Feed.svelte';
   import NewTask from './components/NewTask.svelte';
@@ -72,6 +74,7 @@
     if (document.visibilityState === 'visible') dismissed = [];
   });
 
+  version.start();
   store.start().then(() => {
     const id = params.get('tache');
     if (id) {
@@ -236,6 +239,8 @@
     {#if busyDay}<Busy day={busyDay} />{/if}
   </Sheet>
 {/if}
+
+<UpdateBanner />
 
 {#if calling}
   <CallScreen task={calling} onclose={() => (calling = null)} />

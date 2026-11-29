@@ -12,6 +12,7 @@ const TITLES: Record<string, string> = {
   request: 'Nouvelle demande',
   accepted: 'Demande acceptée',
   refused: 'Demande refusée',
+  update: 'Nouvelle version de Binôme',
 };
 
 Deno.serve(async (req) => {

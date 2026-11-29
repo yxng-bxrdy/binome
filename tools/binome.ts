@@ -127,6 +127,12 @@ switch (cmd) {
     console.log('Noté.');
     break;
   }
+  case 'maj': {
+    // a new version is online: tell both, with what changed
+    await log('update', `Binôme est à jour : ${a1}. Ferme et rouvre l'appli pour avoir la nouvelle version.`, null, 'both');
+    console.log('Prévenus.');
+    break;
+  }
   case 'guide': {
     // the call guide + the yes/no test, kept in the database rather than in the public code
     const g = JSON.parse(readFileSync(a1, 'utf8'));

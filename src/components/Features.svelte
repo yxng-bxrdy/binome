@@ -1,6 +1,7 @@
 <script lang="ts">
   // "Fonctions": everything the app can do, where to find it, and what's new.
   import { COMING, FEATURES, type Go } from '../lib/features.ts';
+  import { releaseDate, version } from '../lib/version.svelte.ts';
 
   let { ongo, seenBefore }: { ongo: (g: Go) => void; seenBefore: string } = $props();
   const isNew = (added?: string) => !!added && (!seenBefore || added >= seenBefore.slice(0, 10));
@@ -8,7 +9,10 @@
 
 <section class="features">
   <h2>Ce que fait Binôme</h2>
-  <p class="lede">Toutes les fonctions, et où les trouver.</p>
+  <p class="lede">
+    Toutes les fonctions, et où les trouver.
+    {#if version.current.builtAt}<br /><span class="ver">Dernière mise à jour : {releaseDate(version.current.builtAt)}{#if version.upToDate}, c'est la version la plus récente{/if}.</span>{/if}
+  </p>
 
   {#each FEATURES as group}
     <div class="group">
@@ -61,6 +65,10 @@
     color: var(--ink-2);
     padding-bottom: 0.9rem;
     border-bottom: 1.5px solid var(--ink);
+  }
+  .ver {
+    font-size: 0.85rem;
+    color: var(--muted);
   }
   .group {
     padding: 1.25rem 0 0.5rem;
