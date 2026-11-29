@@ -1,7 +1,7 @@
 <script lang="ts">
-  // The week, printed in two inks. Raphaël's lane is pink, Noan's is blue; they overlap in the
-  // middle of each day so that "both busy" shows up as the mix of the two. Paper = free.
-  import { addDays, at, busyFor, minutesOf, parityOf, sharedFree, vacationOn, ymd, type Rating } from '../lib/engine.ts';
+  // The week on a large screen. In each day: you on the left, the other on the right.
+  // Empty paper = free; yellow = both free.
+  import { addDays, at, busyFor, freeGaps, minutesOf, parityOf, vacationOn, ymd, type Rating } from '../lib/engine.ts';
   import { store } from '../lib/store.svelte.ts';
   import { dayLetter, hour, longDate } from '../lib/format.ts';
   import type { Slug, Task } from '../lib/types.ts';
@@ -28,7 +28,7 @@
 
   const days = $derived(Array.from({ length: 7 }, (_, i) => addDays(monday, i)));
   const today = $derived(ymd(store.now));
-  const people: Slug[] = ['raphael', 'noan'];
+  const people: Slug[] = $derived(store.me === 'noan' ? ['noan', 'raphael'] : ['raphael', 'noan']);
 
   const columns = $derived(
     days.map((day) => {
@@ -39,8 +39,9 @@
         .filter((t) => t.status === 'booked' && t.slot_start && Date.parse(t.slot_start) >= dayStart && Date.parse(t.slot_start) < dayStart + 86_400_000)
         .map((t) => ({ t, s: Date.parse(t.slot_start!), e: Date.parse(t.slot_start!) + t.duration_min * 60_000 }));
       const marks = recos.map((r, i) => ({ r, i })).filter(({ r }) => ymd(r.start) === day);
-      const shared = showShared ? sharedFree(store.world, day, 45) : [];
-      return { day, vacation, ink, events, marks, shared, weekend: new Date(dayStart).getDay() % 6 === 0 };
+      const weekend = new Date(dayStart).getDay() % 6 === 0;
+      const shared = showShared && !weekend ? freeGaps(store.world, people, day, 8 * 60, 19 * 60, 45) : [];
+      return { day, vacation, ink, events, marks, shared, weekend };
     }),
   );
 
@@ -81,13 +82,15 @@
         {/each}
 
         {#each c.ink as b}
-          <i
+          <span
             class="ink {b.member}"
+            class:right={b.member !== people[0]}
             class:busy={b.source === 'occupe'}
             style="top: {top(b.start)}%; height: {height(b.start, b.end)}%"
-            title="{store.name(b.member)} · {b.label} · {hour(b.start)}-{hour(b.end)}"
-            aria-hidden="true"
-          ></i>
+            title="{b.member === store.me ? 'Toi' : store.name(b.member)} : {b.source === 'cours' ? 'cours' : b.label}, {hour(b.start)}-{hour(b.end)}"
+          >
+            {#if b.end - b.start >= 50 * 60_000}<span class="bl">{b.source === 'cours' ? 'Cours' : b.label}</span>{/if}
+          </span>
         {/each}
 
         {#each c.marks as { r, i } (r.start + r.member)}
@@ -100,7 +103,7 @@
           {@const who = ev.t.slot_member ?? ev.t.assignee}
           <button
             class="event {who}"
-            style="top: {top(ev.s)}%; height: max(20px, {height(ev.s, ev.e)}%)"
+            style="top: {top(ev.s)}%; height: max(36px, {height(ev.s, ev.e)}%)"
             onclick={(e) => (e.stopPropagation(), ontask(ev.t))}
             aria-label="{ev.t.title}, {hour(ev.s)}"
           >
@@ -231,36 +234,51 @@
     letter-spacing: 0.02em;
   }
 
-  /* the two inks */
+  /* two lanes side by side: you on the left */
   .ink {
     position: absolute;
-    width: 66%;
-    border-radius: 3px;
-    mix-blend-mode: var(--blend);
-    opacity: 0.9;
+    left: 2px;
+    width: calc(50% - 3px);
+    overflow: hidden;
+    border-radius: 4px;
+    padding: 3px 0 0 5px;
+    font-size: 0.66rem;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .ink.right {
+    left: calc(50% + 1px);
   }
   .ink.raphael {
-    left: 0;
-    background: var(--pink);
+    background: color-mix(in srgb, var(--pink) 22%, var(--paper));
+    border-left: 3px solid var(--pink);
   }
   .ink.noan {
-    right: 0;
-    background: var(--blue);
+    background: color-mix(in srgb, var(--blue) 20%, var(--paper));
+    border-left: 3px solid var(--blue);
   }
   .ink.busy.raphael {
-    background: repeating-linear-gradient(135deg, var(--pink) 0 3px, transparent 3px 6px);
+    background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--pink) 26%, var(--paper)) 0 5px, var(--paper) 5px 10px);
   }
   .ink.busy.noan {
-    background: repeating-linear-gradient(45deg, var(--blue) 0 3px, transparent 3px 6px);
+    background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--blue) 24%, var(--paper)) 0 5px, var(--paper) 5px 10px);
+  }
+  .bl {
+    display: none;
+  }
+  @media (min-width: 1100px) {
+    .bl {
+      display: block;
+    }
   }
 
   .shared {
     position: absolute;
     left: 0;
     right: 0;
-    background: var(--marker);
-    opacity: 0.38;
-    mix-blend-mode: var(--blend);
+    background: color-mix(in srgb, var(--marker) 34%, transparent);
+    border-top: 1.5px solid var(--marker);
+    border-bottom: 1.5px solid var(--marker);
   }
   .mark {
     position: absolute;

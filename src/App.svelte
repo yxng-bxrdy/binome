@@ -5,6 +5,7 @@
   import type { Task } from './lib/types.ts';
   import Busy from './components/Busy.svelte';
   import Day from './components/Day.svelte';
+  import DayView from './components/DayView.svelte';
   import Feed from './components/Feed.svelte';
   import NewTask from './components/NewTask.svelte';
   import Pending from './components/Pending.svelte';
@@ -25,6 +26,15 @@
     return mondayOf(ymd(Date.now() + (d === 0 || d === 6 ? 2 * 86_400_000 : 0)));
   };
   let monday = $state(currentMonday());
+  // phone: one day at a time (today, or Monday when it's the weekend)
+  let selected = $state(new Date().getDay() % 6 === 0 ? currentMonday() : ymd(Date.now()));
+  function moveWeek(delta: number) {
+    const offset = Math.round((new Date(selected + 'T12:00').getTime() - new Date(monday + 'T12:00').getTime()) / 86_400_000);
+    monday = addDays(monday, 7 * delta);
+    selected = addDays(monday, delta > 0 ? 0 : offset >= 0 && offset < 7 ? offset : 4);
+  }
+  let wide = $state(matchMedia('(min-width: 900px)').matches);
+  matchMedia('(min-width: 900px)').addEventListener('change', (e) => (wide = e.matches));
   let shared = $state(false);
   let highlight = $state<Rating[]>([]);
 
@@ -120,26 +130,30 @@
         <header class="top">
           <div class="title">
             <h1>{weekLabel}</h1>
-            {#if !isThisWeek}<button class="btn btn-quiet today" onclick={() => (monday = currentMonday())}>Revenir à cette semaine</button>{/if}
+            {#if !isThisWeek}<button class="btn btn-quiet today" onclick={() => ((monday = currentMonday()), (selected = new Date().getDay() % 6 === 0 ? currentMonday() : ymd(Date.now())))}>Revenir à cette semaine</button>{/if}
           </div>
           <div class="tools">
-            <button class="round" onclick={() => (monday = addDays(monday, -7))} aria-label="Semaine précédente">
+            <button class="round" onclick={() => moveWeek(-1)} aria-label="Semaine précédente">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
             </button>
-            <button class="round" onclick={() => (monday = addDays(monday, 7))} aria-label="Semaine suivante">
+            <button class="round" onclick={() => moveWeek(1)} aria-label="Semaine suivante">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
             </button>
           </div>
         </header>
-        <div class="legend">
-          <span><i class="sw raphael"></i>{store.me === 'raphael' ? 'Toi' : store.name('raphael')}</span>
-          <span><i class="sw noan"></i>{store.me === 'noan' ? 'Toi' : store.name('noan')}</span>
-          <span><i class="sw both"></i>Les deux pris</span>
-          <button class="sharedtoggle" aria-pressed={shared} onclick={() => (shared = !shared)}><i class="sw marker"></i>Libres à deux</button>
-        </div>
-        <div class="weekwrap">
-          <Week {monday} recos={highlight} showShared={shared} onday={(d) => (day = d)} ontask={openTask} />
-        </div>
+        {#if wide}
+          <div class="legend">
+            <span>Dans chaque jour :</span>
+            <span><i class="sw raphael"></i>{store.me === 'raphael' ? 'toi' : store.name('raphael')} à gauche</span>
+            <span><i class="sw noan"></i>{store.me === 'noan' ? 'toi' : store.name('noan')} à droite</span>
+            <button class="sharedtoggle" aria-pressed={shared} onclick={() => (shared = !shared)}><i class="sw marker"></i>Libres tous les deux</button>
+          </div>
+          <div class="weekwrap">
+            <Week {monday} recos={highlight} showShared={shared} onday={(d) => (day = d)} ontask={openTask} />
+          </div>
+        {:else}
+          <DayView {monday} bind:day={selected} recos={highlight} ontask={openTask} onweek={moveWeek} />
+        {/if}
         <aside class="side">
           <Pending ontask={openTask} onnew={() => (creating = true)} />
         </aside>
@@ -289,10 +303,10 @@
     flex-wrap: wrap;
   }
   h1 {
-    font-size: clamp(2.1rem, 9vw, 3.4rem);
+    font-size: clamp(1.9rem, 8vw, 3.2rem);
     font-weight: 800;
-    letter-spacing: -0.035em;
-    font-variation-settings: 'wdth' 78;
+    letter-spacing: -0.025em;
+    font-variation-settings: 'wdth' 92;
   }
   .today {
     min-height: 36px;
@@ -349,19 +363,6 @@
   }
   .sw.noan {
     background: var(--blue);
-  }
-  .sw.both {
-    background: var(--pink);
-    box-shadow: inset 7px 0 0 0 var(--pink);
-    position: relative;
-    overflow: hidden;
-  }
-  .sw.both::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: var(--blue);
-    mix-blend-mode: var(--blend);
   }
   .sw.marker {
     background: var(--marker);
