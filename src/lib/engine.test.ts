@@ -210,3 +210,36 @@ describe('size of the gap between two classes', () => {
     }
   });
 });
+
+describe('call guide rules', () => {
+  it('prefers 9h30-11h30 and 14h-16h over the edges of office hours', () => {
+    const w = world();
+    const inside = rateSlot(w, call(), at('2026-12-01', 10 * 60 + 30), SUNDAY_NIGHT);
+    const edge = rateSlot(w, call(), at('2026-12-01', 16 * 60 + 30), SUNDAY_NIGHT);
+    expect(inside.score).toBeGreaterThan(edge.score + 10);
+    expect(edge.reasons.some((r) => r.text.includes('guide'))).toBe(true);
+  });
+});
+
+describe('balance between the two', () => {
+  it('with "either of us", the one with fewer calls this week gets the edge', () => {
+    const w = world();
+    // Raphaël already has 3 calls this week, Noan none
+    for (let i = 0; i < 3; i++)
+      w.tasks.push(call({ id: `d${i}`, status: 'done', slot_member: 'raphael', slot_start: new Date(at('2026-11-30', 17 * 60 + i * 20)).toISOString() }));
+    const t = call({ id: 'new', assignee: 'any' });
+    const forR = rateSlot(w, t, at('2026-12-02', 15 * 60), SUNDAY_NIGHT, 'raphael');
+    const forN = rateSlot(w, t, at('2026-12-02', 15 * 60), SUNDAY_NIGHT, 'noan');
+    expect(forN.score).toBeGreaterThan(forR.score);
+    expect(forR.reasons.some((r) => r.text.includes('équilibre'))).toBe(true);
+  });
+
+  it('counts calls per person for the week', async () => {
+    const { callsThisWeek } = await import('./engine.ts');
+    const w = world();
+    w.tasks.push(call({ id: 'a', status: 'done', slot_member: 'noan', slot_start: new Date(at('2026-12-01', 600)).toISOString() }));
+    w.tasks.push(call({ id: 'b', status: 'booked', slot_member: 'noan', slot_start: new Date(at('2026-12-03', 600)).toISOString() }));
+    w.tasks.push(call({ id: 'c', status: 'done', slot_member: 'raphael', slot_start: new Date(at('2026-12-08', 600)).toISOString() }));
+    expect(callsThisWeek(w, '2026-12-02')).toEqual({ raphael: 0, noan: 2 });
+  });
+});

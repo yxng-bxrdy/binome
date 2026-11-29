@@ -20,3 +20,6 @@ verify_jwt = false
 
 [functions.agenda]
 verify_jwt = false
+
+[functions.morning]
+verify_jwt = false

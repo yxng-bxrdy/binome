@@ -1,10 +1,11 @@
 <script lang="ts">
   // "À placer" looks like a call log: ruled lines, not cards.
-  import { mondayOf, planAll, ymd } from '../lib/engine.ts';
+  import { callsThisWeek, mondayOf, planAll, ymd } from '../lib/engine.ts';
   import { store } from '../lib/store.svelte.ts';
   import { duration, longDate, when, whoLabel } from '../lib/format.ts';
   import type { Task } from '../lib/types.ts';
   import Signal from './Signal.svelte';
+  import Results from './Results.svelte';
 
   let { ontask, onnew }: { ontask: (t: Task) => void; onnew: () => void } = $props();
 
@@ -30,9 +31,27 @@
     store.data.tasks.filter((t) => t.status === 'done' && t.kind === 'appel' && t.updated_at.slice(0, 10) >= weekStart).length,
   );
   const goal = $derived(store.data.settings.weekly_goal || 10);
+  // who has how many calls this week (done, booked or asked for)
+  // on Saturday and Sunday, count the week that's coming
+  const shareDay = $derived(ymd(store.now + ([0, 6].includes(new Date(store.now).getDay()) ? 2 * 86_400_000 : 0)));
+  const share = $derived(callsThisWeek(store.world, shareDay));
+  const shareMax = $derived(Math.max(1, share.raphael, share.noan));
 </script>
 
 <section class="pending">
+  <Results />
+
+  <div class="share" aria-label="Appels cette semaine : {store.name('raphael')} {share.raphael}, {store.name('noan')} {share.noan}">
+    <p>Appels de la semaine, faits ou prévus</p>
+    {#each ['raphael', 'noan'] as const as p}
+      <div class="who">
+        <span class="name"><i class="dot {p}"></i>{p === store.me ? 'Toi' : store.name(p)}</span>
+        <span class="sbar"><i class={p} style="width: {(share[p] / shareMax) * 100}%"></i></span>
+        <b class="tabular">{share[p]}</b>
+      </div>
+    {/each}
+  </div>
+
   <div class="goal" aria-label="{doneThisWeek} appels faits sur {goal} cette semaine">
     <div class="tally" aria-hidden="true">
       {#each Array.from({ length: goal }) as _, i}
@@ -102,6 +121,50 @@
   .pending {
     display: grid;
     gap: 0.5rem;
+  }
+  .share {
+    display: grid;
+    gap: 0.35rem;
+    padding: 1rem 0 0.25rem;
+  }
+  .share p {
+    font-size: 0.85rem;
+    color: var(--ink-2);
+  }
+  .who {
+    display: grid;
+    grid-template-columns: 5.5rem 1fr 2ch;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .name {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-weight: 600;
+    font-size: 0.92rem;
+  }
+  .sbar {
+    height: 10px;
+    border-radius: 5px;
+    background: var(--rule);
+    overflow: hidden;
+  }
+  .sbar i {
+    display: block;
+    height: 100%;
+    border-radius: 5px;
+    transition: width 0.4s var(--ease);
+  }
+  .sbar i.raphael {
+    background: var(--pink);
+  }
+  .sbar i.noan {
+    background: var(--blue);
+  }
+  .who b {
+    font-family: var(--font-display);
+    text-align: right;
   }
   .goal {
     display: flex;

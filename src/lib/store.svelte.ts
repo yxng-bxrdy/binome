@@ -4,7 +4,7 @@
 import { makeBackend, VAPID_PUBLIC_KEY, type Snapshot } from './backend.ts';
 import { LEVEL_WORDS, rateSlot, recommend, type Rating } from './engine.ts';
 import { nameOf, uid, when } from './format.ts';
-import type { Activity, Member, SchoolBlock, Settings, Slug, Task, TimeException, World } from './types.ts';
+import type { Activity, CallGuide, Member, SchoolBlock, Settings, Slug, Task, TimeException, World } from './types.ts';
 
 export const backend = makeBackend();
 
@@ -241,27 +241,48 @@ class Store {
     }
   }
 
-  /** After a call: done, no answer, or call back later. */
-  async outcome(t: Task, result: 'done' | 'noanswer' | 'later', laterIso?: string) {
-    const base = { ...$state.snapshot(t), updated_at: new Date().toISOString() };
+  /**
+   * After a call. The guide's rule: if nobody answers, try once more on another day;
+   * after two tries, the organisation is marked unreachable.
+   */
+  async outcome(t: Task, result: 'done' | 'noanswer' | 'later' | 'refused', laterIso?: string, answers?: Record<string, string | boolean>) {
+    // a call made without booking first still counts for whoever made it, now
+    const base = {
+      ...$state.snapshot(t),
+      updated_at: new Date().toISOString(),
+      answers: answers ?? t.answers ?? null,
+      slot_start: t.slot_start ?? new Date().toISOString(),
+      slot_member: t.slot_member ?? this.me,
+    };
+    const clear = { slot_start: null, slot_member: null, level: null, booked_by: null };
+    const who = this.name(this.me!);
     try {
       if (result === 'done') {
-        await backend.upsert('tasks', { ...base, status: 'done' });
-        if (this.other) await this.log('done', `${this.name(this.me!)} a fait « ${t.title} ».`, t.id, this.other);
+        await backend.upsert('tasks', { ...base, status: 'done', outcome: t.kind === 'appel' ? 'joint' : 'fait' });
+        if (this.other) await this.log('done', `${who} a fait « ${t.title} »${summary(answers, this.data.settings.call_guide)}.`, t.id, this.other);
         this.say('Noté comme fait.');
+      } else if (result === 'refused') {
+        await backend.upsert('tasks', { ...base, status: 'done', outcome: 'refus' });
+        if (this.other) await this.log('done', `${who} a appelé « ${t.title} » : pas intéressé, on raye la ligne.`, t.id, this.other);
+        this.say('Noté. On raye la ligne.');
+      } else if (result === 'noanswer') {
+        const tries = t.attempts + 1;
+        if (tries >= 2) {
+          await backend.upsert('tasks', { ...base, attempts: tries, status: 'done', outcome: 'injoignable' });
+          if (this.other) await this.log('retry', `« ${t.title} » : 2 essais sans réponse, on le passe en injoignable.`, t.id, this.other);
+          this.say('Deuxième essai sans réponse : injoignable.');
+        } else {
+          // another day, as the guide says
+          const tomorrow = new Date();
+          tomorrow.setHours(24, 0, 0, 0);
+          await backend.upsert('tasks', { ...base, ...clear, status: 'pending', attempts: tries, not_before: tomorrow.toISOString() });
+          if (this.other) await this.log('retry', `« ${t.title} » : pas de réponse. On rappelle une fois, un autre jour.`, t.id, this.other);
+          this.say('Pas de réponse. Un deuxième essai est à placer, un autre jour.');
+        }
       } else {
-        await backend.upsert('tasks', {
-          ...base,
-          status: 'pending',
-          slot_start: null,
-          slot_member: null,
-          level: null,
-          booked_by: null,
-          attempts: t.attempts + 1,
-          not_before: result === 'later' && laterIso ? laterIso : null,
-        });
-        const why = result === 'later' ? `à rappeler${laterIso ? ' à partir de ' + when(Date.parse(laterIso)) : ''}` : 'pas de réponse';
-        if (this.other) await this.log('retry', `« ${t.title} » : ${why}. C'est de nouveau à placer.`, t.id, this.other);
+        await backend.upsert('tasks', { ...base, ...clear, status: 'pending', attempts: t.attempts, not_before: laterIso ?? null });
+        const whenTxt = laterIso ? ' à partir de ' + when(Date.parse(laterIso)) : '';
+        if (this.other) await this.log('retry', `« ${t.title} » : à rappeler${whenTxt}.`, t.id, this.other);
         this.say('Noté. La tâche revient dans « À placer ».');
       }
     } catch (e) {
@@ -375,6 +396,17 @@ class Store {
     }
     localStorage.removeItem('binome-push');
   }
+}
+
+/** A short line for the feed: did they want the sample, would they pay? */
+function summary(a?: Record<string, string | boolean>, guide?: CallGuide): string {
+  const test = guide?.test;
+  if (!a || !test) return '';
+  const bits: string[] = [];
+  if (a[test.sample.field] === true) bits.push("veut l'exemple");
+  const pay = a[test.pay.field];
+  if (typeof pay === 'string' && pay) bits.push(`paierait : ${pay.toLowerCase()}`);
+  return bits.length ? ` (${bits.join(', ')})` : '';
 }
 
 export const store = new Store();

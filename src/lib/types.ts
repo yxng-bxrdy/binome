@@ -62,6 +62,8 @@ export interface Task {
   attempts: number;
   created_by: string | null;
   booked_by: Slug | null; // who booked it, or who sent the request
+  outcome?: 'joint' | 'refus' | 'injoignable' | 'fait' | null;
+  answers?: Record<string, string | boolean> | null;
   created_at: string;
   updated_at: string;
 }
@@ -82,11 +84,38 @@ export interface Vacation {
   label: string;
 }
 
+export interface GuideField {
+  key: string;
+  label: string;
+  type: 'text' | 'textarea' | 'choice' | 'check' | 'email';
+  options?: string[];
+}
+
+export interface GuideStep {
+  title: string;
+  say: string; // what to say, read aloud
+  tip?: string; // for the caller only
+  fields: GuideField[];
+}
+
+/** The call guide and the test that says yes or no, stored in the database (not in the public code). */
+export interface CallGuide {
+  steps: GuideStep[];
+  test?: {
+    label: string;
+    reached: number; // people reached needed
+    sample: { field: string; goal: number };
+    pay: { field: string; values: string[]; goal: number };
+    chores?: { field: string; goal: number };
+  };
+}
+
 export interface Settings {
   /** A Monday and the parity of that week. */
   parity_ref: { monday: string; parity: 'Q1' | 'Q2' };
   vacations: Vacation[];
   weekly_goal: number;
+  call_guide?: CallGuide;
 }
 
 export interface World {

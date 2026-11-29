@@ -7,6 +7,7 @@
   import Day from './components/Day.svelte';
   import DayView from './components/DayView.svelte';
   import Inbox from './components/Inbox.svelte';
+  import CallScreen from './components/CallScreen.svelte';
   import Feed from './components/Feed.svelte';
   import NewTask from './components/NewTask.svelte';
   import Pending from './components/Pending.svelte';
@@ -44,6 +45,7 @@
   let creating = $state(false);
   let busyDay = $state<string | null>(null);
   let menu = $state(false);
+  let calling = $state<Task | null>(null);
 
   // Requests for me: a full page on arrival. "Plus tard" hides it until the app is opened again
   // or a new request comes in.
@@ -191,7 +193,7 @@
   <Sheet open={!!task} onclose={closeTask} title={task?.title ?? ''}>
     {#if task}
       {#key task.id}
-        <TaskDetail {task} onclose={closeTask} onrecos={(r) => (highlight = r)} />
+        <TaskDetail {task} onclose={closeTask} onrecos={(r) => (highlight = r)} oncall={(t) => ((calling = t), closeTask())} />
       {/key}
     {/if}
   </Sheet>
@@ -209,6 +211,10 @@
   <Sheet open={!!busyDay} onclose={() => (busyDay = null)} title="Mon emploi du temps change">
     {#if busyDay}<Busy day={busyDay} />{/if}
   </Sheet>
+{/if}
+
+{#if calling}
+  <CallScreen task={calling} onclose={() => (calling = null)} />
 {/if}
 
 {#if showInbox}

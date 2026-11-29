@@ -6,6 +6,8 @@
 //   node tools/binome.ts occupe '{"member":"noan","date":"2026-12-03","start":"17:00","end":"19:00","label":"Sport"}'
 //   node tools/binome.ts annule-cours '{"member":"noan","date":"2026-12-03","start":"13:55","end":"14:50"}'
 //   node tools/binome.ts seed private/seed.json     (first setup only)
+//   node tools/binome.ts guide private/guide.json   (the call guide)
+//   node tools/binome.ts reponses                   (answers of finished calls, for the vault)
 //
 // Keys come from ~/.config/binome/env (SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY). Never commit them.
 
@@ -125,6 +127,20 @@ switch (cmd) {
     console.log('Noté.');
     break;
   }
+  case 'guide': {
+    // the call guide + the yes/no test, kept in the database rather than in the public code
+    const g = JSON.parse(readFileSync(a1, 'utf8'));
+    await upsert('settings', [{ key: 'call_guide', value: g }]);
+    console.log(`Guide chargé : ${g.steps.length} étapes.`);
+    break;
+  }
+  case 'reponses': {
+    // answers of finished calls, to copy into the vault's call list
+    const w = await world();
+    const done = w.tasks.filter((t) => t.kind === 'appel' && t.status === 'done');
+    console.log(JSON.stringify(done.map((t) => ({ titre: t.title, notes: t.notes, resultat: t.outcome, par: t.slot_member, le: t.updated_at.slice(0, 10), reponses: t.answers })), null, 2));
+    break;
+  }
   case 'seed': {
     const s = JSON.parse(readFileSync(a1, 'utf8'));
     await upsert('members', s.members.map((m: { slug: string; name: string }) => ({ slug: m.slug, name: m.name })));
@@ -135,5 +151,5 @@ switch (cmd) {
     break;
   }
   default:
-    console.log('Commandes : etat, ajouter, importer, modifier, occupe, annule-cours, seed');
+    console.log('Commandes : etat, ajouter, importer, modifier, occupe, annule-cours, guide, reponses, seed');
 }

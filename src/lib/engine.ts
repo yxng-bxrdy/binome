@@ -232,15 +232,16 @@ function scoreFor(world: World, task: Task, start: number, member: Slug | 'both'
     const tight = Math.min(gapBefore, gapAfter);
     if (tight < 5) add(-15, `${name(p)} n'a aucune marge avec ${gapBefore < gapAfter ? 'ce qui précède' : 'ce qui suit'}`);
     else if (tight < 10) add(-7, `Moins de 10 minutes de marge pour ${name(p)}`);
-    else if (tight >= 15 && Number.isFinite(tight)) add(5, 'Au moins 15 min de battement avant et après');
+    else if (tight >= 15) add(5, 'Au moins 15 min de battement avant et après');
 
     // 2b. How long is the gap between two classes? A 15 min break at school leaves no quiet
     // place to call from; an hour or more does.
     const solid = busy.filter((b) => b.source !== 'evenement');
     const prevSolid = solid.filter((b) => b.end <= start).at(-1);
     const nextSolid = solid.find((b) => b.start >= end);
-    if (prevSolid && nextSolid) {
-      const gap = Math.round((nextSolid.start - prevSolid.end) / 60_000);
+    {
+      // no class before or after: the free time runs from 7h or until 22h
+      const gap = Math.round(((nextSolid?.start ?? at(day, 22 * 60)) - (prevSolid?.end ?? at(day, 7 * 60))) / 60_000);
       const g = fmtGap(gap);
       if (gap < 20) add(-60, `Simple pause de ${g} entre deux cours : impossible de s'isoler pour ${task.kind === 'appel' ? 'appeler' : 'ça'}`);
       else if (gap < 45) add(-50, `Seulement ${g} de trou : trop court pour s'installer`);
@@ -254,6 +255,15 @@ function scoreFor(world: World, task: Task, start: number, member: Slug | 'both'
       if (nextTo) add(8, 'Juste à côté d\'un autre appel déjà prévu');
     }
 
+    // 3b. Share the calls fairly when either of us can do it
+    if (task.assignee === 'any' && member !== 'both' && task.kind === 'appel') {
+      const o: Slug = p === 'raphael' ? 'noan' : 'raphael';
+      const n = callsThisWeek(world, day, task.id);
+      const diff = n[p] - n[o];
+      if (diff >= 1) add(-Math.min(12, diff * 4), `${name(p)} a déjà ${n[p]} appel${n[p] > 1 ? 's' : ''} cette semaine, ${name(o)} ${n[o]} : on équilibre`);
+      else if (diff <= -1) add(Math.min(8, -diff * 3), `${name(p)} a moins d'appels cette semaine : on équilibre`);
+    }
+
     // 4. Heavy day
     const loaded = busy.reduce((n, b) => n + (b.end - b.start), 0) / 3_600_000;
     if (loaded >= 7) add(-5, `Journée déjà chargée pour ${name(p)} (${Math.round(loaded)} h)`);
@@ -264,11 +274,14 @@ function scoreFor(world: World, task: Task, start: number, member: Slug | 'both'
     if (wd >= 6) add(-40, 'Le week-end, les bureaux sont fermés');
     else if (sMin < 8 * 60 + 30 || eMin > 18 * 60) add(-45, 'Bureaux fermés à cette heure-là');
     else if (sMin < 12 * 60 && eMin > 12 * 60) add(-12, "L'appel déborde sur la pause de midi");
-    else if (sMin >= 12 * 60 && sMin < 14 * 60) add(-22, 'Pause de midi, souvent personne au bureau');
+    else if (sMin >= 12 * 60 && sMin < 14 * 60) add(-30, 'Pause de midi, souvent personne au bureau');
     else if (eMin > 17 * 60 + 30) add(-20, 'Beaucoup de bureaux ferment vers 17h30');
     else if (sMin < 9 * 60) add(-12, 'Souvent personne au bureau avant 9h');
     else {
-      add(15, 'Heures d\'ouverture des bureaux');
+      // the call guide: 9h30-11h30 or 14h-16h, so as not to catch them in the middle of a training
+      const inGuide = (sMin >= 9 * 60 + 30 && eMin <= 11 * 60 + 30) || (sMin >= 14 * 60 && eMin <= 16 * 60);
+      if (inGuide) add(15, 'Dans les heures conseillées par le guide d\'appel');
+      else add(-20, 'Hors des heures du guide (9h30-11h30, 14h-16h) : risque de tomber en pleine formation');
       if (wd >= 2 && wd <= 4) add(3, 'En milieu de semaine, on décroche plus souvent');
     }
   } else {
@@ -283,7 +296,7 @@ function scoreFor(world: World, task: Task, start: number, member: Slug | 'both'
   if (task.not_before && start < Date.parse(task.not_before)) add(-30, 'Plus tôt que la date de rappel prévue');
   if (task.deadline) {
     const limit = at(task.deadline, 24 * 60);
-    if (end > limit) add(-45, 'Après la date limite');
+    if (end > limit) add(-60, 'Après la date limite');
     else if (limit - end < DAY_MS) add(-3, 'La veille de la date limite : pas de deuxième essai possible');
   }
   const daysAway = (start - now) / DAY_MS;
@@ -295,6 +308,22 @@ function scoreFor(world: World, task: Task, start: number, member: Slug | 'both'
   const level = conflict ? 1 : levelFor(score);
   reasons.sort((a, b) => Math.abs(b.effect) - Math.abs(a.effect));
   return { start, end, member, score, level, reasons, conflict };
+}
+
+/** Calls done, booked or asked for, per person, in the week of `day`. */
+export function callsThisWeek(world: World, day: string, excludeTaskId?: string): Record<Slug, number> {
+  const from = at(mondayOf(day), 0);
+  const to = from + 7 * DAY_MS;
+  const n: Record<Slug, number> = { raphael: 0, noan: 0 };
+  for (const t of world.tasks) {
+    if (t.kind !== 'appel' || t.id === excludeTaskId || !t.slot_start) continue;
+    if (t.status !== 'done' && t.status !== 'booked' && t.status !== 'requested') continue;
+    const s = Date.parse(t.slot_start);
+    if (s < from || s >= to) continue;
+    if (t.slot_member === 'raphael' || t.slot_member === 'both') n.raphael++;
+    if (t.slot_member === 'noan' || t.slot_member === 'both') n.noan++;
+  }
+  return n;
 }
 
 /** Who can do this task. 'any' means either of the two. */

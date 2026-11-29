@@ -8,7 +8,7 @@
   import RequestCard from './RequestCard.svelte';
   import Signal from './Signal.svelte';
 
-  let { task, onclose, onrecos }: { task: Task; onclose: () => void; onrecos: (r: Rating[]) => void } = $props();
+  let { task, onclose, onrecos, oncall }: { task: Task; onclose: () => void; onrecos: (r: Rating[]) => void; oncall: (t: Task) => void } = $props();
 
   // always read the live version (the other person may change it while it's open)
   const t = $derived(store.data.tasks.find((x) => x.id === task.id) ?? task);
@@ -80,9 +80,10 @@
     {#if !started}
       <p class="muted">Un rappel arrive un quart d'heure avant, si les notifications sont activées.</p>
     {:else if t.kind === 'appel'}
-      <h3>Comment ça s'est passé ?</h3>
+      <button class="btn btn-ink callnow" onclick={() => oncall(t)}>Ouvrir l'écran d'appel</button>
+      <h3>Ou dis vite comment ça s'est passé</h3>
       <div class="outcomes">
-        <button class="btn btn-ink" onclick={() => (store.outcome(t, 'done'), onclose())}>C'est fait</button>
+        <button class="btn btn-line" onclick={() => (store.outcome(t, 'done'), onclose())}>C'est fait</button>
         <button class="btn btn-line" onclick={() => (store.outcome(t, 'noanswer'), onclose())}>Pas de réponse</button>
         <button class="btn btn-line" aria-expanded={later} onclick={() => (later = !later)}>À rappeler</button>
       </div>
@@ -100,6 +101,9 @@
     {/if}
     <button class="btn btn-quiet" onclick={() => store.unbook(t)}>Annuler ce créneau</button>
   {:else if t.status === 'pending'}
+    {#if t.kind === 'appel' && t.phone}
+      <button class="btn btn-line callnow" onclick={() => oncall(t)}>Appeler maintenant, sans réserver</button>
+    {/if}
     <h3>Les meilleurs moments</h3>
     {#if recos.length === 0}
       <p class="muted">Aucun moment libre d'ici {t.deadline ? 'la date limite' : 'deux semaines'}. Choisis un moment toi-même, ou repousse la date limite.</p>
@@ -172,7 +176,17 @@
       <RequestCard task={t} ondone={onclose} />
     {/if}
   {:else if t.status === 'done'}
-    <p class="muted">C'est fait.</p>
+    <p class="muted">{t.outcome === 'injoignable' ? 'Injoignable après 2 essais.' : t.outcome === 'refus' ? 'Pas intéressé : ligne rayée.' : "C'est fait."}</p>
+    {#if t.answers && Object.values(t.answers).some(Boolean)}
+      <dl class="answers">
+        {#each store.data.settings.call_guide?.steps.flatMap((s) => s.fields) ?? [] as f (f.key)}
+          {#if t.answers[f.key]}
+            <dt>{f.label}</dt>
+            <dd>{t.answers[f.key] === true ? 'Oui' : t.answers[f.key]}</dd>
+          {/if}
+        {/each}
+      </dl>
+    {/if}
   {/if}
 
   <div class="danger">
@@ -350,6 +364,23 @@
   }
   .small {
     font-size: 0.85rem;
+  }
+  .callnow {
+    justify-self: stretch;
+  }
+  .answers {
+    display: grid;
+    gap: 0.2rem;
+    margin: 0;
+  }
+  .answers dt {
+    font-size: 0.82rem;
+    color: var(--muted);
+    margin-top: 0.5rem;
+  }
+  .answers dd {
+    margin: 0;
+    white-space: pre-line;
   }
   .warn {
     color: var(--bad);
