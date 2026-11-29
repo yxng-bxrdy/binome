@@ -3,7 +3,7 @@
   import { COMING, FEATURES, type Go } from '../lib/features.ts';
   import { releaseDate, version } from '../lib/version.svelte.ts';
 
-  let { ongo, seenBefore }: { ongo: (g: Go) => void; seenBefore: string } = $props();
+  let { ongo, seenBefore, onreport }: { ongo: (g: Go) => void; seenBefore: string; onreport: () => void } = $props();
   const isNew = (added?: string) => !!added && (!seenBefore || added >= seenBefore.slice(0, 10));
 
   // same rule as the layout: large screen (Mac) or phone
@@ -21,6 +21,8 @@
     Toutes les fonctions {desktop ? 'sur ordinateur' : 'sur téléphone'}, et où les trouver.
     {#if version.current.builtAt}<br /><span class="ver">Dernière mise à jour : {releaseDate(version.current.builtAt)}{#if version.upToDate}, c'est la version la plus récente{/if}.</span>{/if}
   </p>
+
+  <button class="btn btn-line report" onclick={onreport}>Signaler un problème ou une idée</button>
 
   {#each groups as group}
     <div class="group">
@@ -74,6 +76,10 @@
     color: var(--ink-2);
     padding-bottom: 0.9rem;
     border-bottom: 1.5px solid var(--ink);
+  }
+  .report {
+    justify-self: start;
+    margin-top: 1rem;
   }
   .ver {
     font-size: 0.85rem;

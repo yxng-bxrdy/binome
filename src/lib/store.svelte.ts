@@ -4,7 +4,7 @@
 import { makeBackend, VAPID_PUBLIC_KEY, type Snapshot } from './backend.ts';
 import { LEVEL_WORDS, mergeBlocks, rateSlot, recommend, type Rating } from './engine.ts';
 import { nameOf, uid, when } from './format.ts';
-import type { Activity, CallGuide, Member, SchoolBlock, Settings, Slug, Task, TimeException, World } from './types.ts';
+import type { Activity, CallGuide, Member, Report, SchoolBlock, Settings, Slug, Task, TimeException, World } from './types.ts';
 
 export const backend = makeBackend();
 
@@ -21,6 +21,7 @@ class Store {
     tasks: [],
     settings: { parity_ref: { monday: '2026-11-30', parity: 'Q2' }, vacations: [], weekly_goal: 10 },
     activity: [],
+    reports: [],
   });
   toast = $state<{ text: string; id: number } | null>(null);
   now = $state(Date.now());
@@ -336,6 +337,34 @@ class Store {
   async saveBlock(b: SchoolBlock) {
     try {
       await backend.upsert('school_blocks', $state.snapshot(b));
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  /** "Signaler un problème": Claude picks it up, fixes it and publishes a new version. */
+  async report(kind: Report['kind'], text: string) {
+    const r: Report = {
+      id: uid(), member: this.me!, kind, text, status: 'recu', progress: 0, step: 'Reçu, en attente de Claude',
+      reply: null, heartbeat_at: null, created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+    };
+    try {
+      await backend.upsert('reports', r);
+      if (this.other) await this.log('added', `${this.name(this.me!)} a signalé : « ${text.slice(0, 80)}${text.length > 80 ? '…' : ''} »`, null, this.other);
+      this.say('Envoyé. Claude va s\u2019en occuper.');
+      return true;
+    } catch (e) {
+      this.fail(e);
+      return false;
+    }
+  }
+
+  /** Replace classes in one go (timetable editor). */
+  async replaceBlocks(upsert: SchoolBlock[], remove: string[]) {
+    try {
+      for (const id of remove) await backend.remove('school_blocks', id);
+      for (const b of upsert) await backend.upsert('school_blocks', b);
+      this.say('Emploi du temps enregistré.');
     } catch (e) {
       this.fail(e);
     }

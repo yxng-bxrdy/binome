@@ -1,171 +1,221 @@
 <script lang="ts">
-  // The school timetable, shown week by week the way you live it, and edited one class at a time.
-  import { mondayOf, parityOf, ymd } from '../lib/engine.ts';
+  // The timetable said simply: for each day, the morning and the afternoon (from … to …),
+  // then the pauses and how long they last. One week at a time (week 1 / week 2).
+  import { mondayOf, parityOf, ymd, fmtMin } from '../lib/engine.ts';
   import { store } from '../lib/store.svelte.ts';
   import { fromTimeInput, toTimeInput, uid } from '../lib/format.ts';
-  import { fmtMin } from '../lib/engine.ts';
-  import type { Parity, SchoolBlock, Slug } from '../lib/types.ts';
+  import { readHalf, writeHalf, type Half, type HalfDay } from '../lib/timetable.ts';
+  import { untrack } from 'svelte';
+  import type { Slug } from '../lib/types.ts';
 
-  const DAYS = ['', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
-  const FROM = 8 * 60;
-  const TO = 18 * 60;
+  const DAYS = ['', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi'];
+  const HALVES: { key: Half; label: string; from: number; to: number }[] = [
+    { key: 'am', label: 'Matin', from: 8 * 60, to: 12 * 60 },
+    { key: 'pm', label: 'Après-midi', from: 13 * 60 + 30, to: 17 * 60 },
+  ];
 
   let whose = $state<Slug>(store.me ?? 'raphael');
-
-  // the week shown: this week (or the next one at the weekend)
   const weekend = [0, 6].includes(new Date().getDay());
   const thisWeek = parityOf(store.world, mondayOf(ymd(Date.now() + (weekend ? 2 * 86_400_000 : 0))));
   let week = $state<'Q1' | 'Q2'>(thisWeek);
 
-  const mine = $derived(store.data.blocks.filter((b) => b.member === whose));
-  const applies = (b: SchoolBlock) => b.parity === 'all' || b.parity === week;
-  const days = $derived(
-    [1, 2, 3, 4, 5, 6]
-      .map((d) => ({
-        d,
-        shown: mine.filter((b) => b.weekday === d && applies(b)).sort((a, b) => a.start_min - b.start_min),
-        other: mine.filter((b) => b.weekday === d && !applies(b)).length,
-      }))
-      .filter((x) => x.d <= 5 || x.shown.length || x.other),
-  );
-
-  const parityText = (p: Parity) => (p === 'all' ? 'toutes les semaines' : p === 'Q1' ? 'semaine 1 seulement' : 'semaine 2 seulement');
-  const pos = (m: number) => Math.max(0, Math.min(100, ((m - FROM) / (TO - FROM)) * 100));
-
-  // one editor open at a time: an existing class, or a new one for a day
-  let editing = $state<{ id: string | null; day: number } | null>(null);
-  let eFrom = $state('08:00');
-  let eTo = $state('09:00');
-  let eParity = $state<Parity>('all');
-  let confirmDelete = $state(false);
-  const valid = $derived(fromTimeInput(eTo) > fromTimeInput(eFrom));
-
-  function openEdit(b: SchoolBlock) {
-    editing = { id: b.id, day: b.weekday };
-    eFrom = toTimeInput(b.start_min);
-    eTo = toTimeInput(b.end_min);
-    eParity = b.parity;
-    confirmDelete = false;
+  // editable copy of each day, as text fields
+  interface PauseDraft {
+    at: string;
+    minutes: number;
   }
-  function openNew(day: number) {
-    const last = days.find((x) => x.d === day)?.shown.at(-1);
-    const start = last ? last.end_min + 15 : 8 * 60;
-    editing = { id: null, day };
-    eFrom = toTimeInput(Math.min(start, 17 * 60));
-    eTo = toTimeInput(Math.min(start + 60, 18 * 60));
-    eParity = 'all';
-    confirmDelete = false;
+  interface HalfDraft {
+    on: boolean;
+    start: string;
+    end: string;
+    pauses: PauseDraft[];
   }
-  async function save() {
-    if (!editing || !valid) return;
-    await store.saveBlock({
-      id: editing.id ?? uid(),
-      member: whose,
-      weekday: editing.day,
-      start_min: fromTimeInput(eFrom),
-      end_min: fromTimeInput(eTo),
-      parity: eParity,
-      label: 'Cours',
+  type DayDraft = Record<Half, HalfDraft>;
+
+  const toDraft = (h: HalfDay | null, def: { from: number; to: number }): HalfDraft =>
+    h
+      ? { on: true, start: toTimeInput(h.start), end: toTimeInput(h.end), pauses: h.pauses.map((p) => ({ at: toTimeInput(p.at), minutes: p.minutes })) }
+      : { on: false, start: toTimeInput(def.from), end: toTimeInput(def.to), pauses: [] };
+
+  const read = (d: number): DayDraft =>
+    Object.fromEntries(HALVES.map((h) => [h.key, toDraft(readHalf(store.data.blocks, whose, d, h.key, week), h)])) as DayDraft;
+
+  let drafts = $state<Record<number, DayDraft>>({});
+  let saved = $state<Record<number, string>>({});
+  // reload from the data whenever the person, the week or the data change (unsaved edits are kept)
+  const fresh = $derived(Object.fromEntries([1, 2, 3, 4, 5].map((d) => [d, read(d)])) as Record<number, DayDraft>);
+  let lastKey = '';
+  // days just saved: take the fresh data for them, even while it arrives in several steps
+  const justSaved = new Set<number>();
+  $effect(() => {
+    const f = fresh; // depends only on the data, the person and the week
+    const key = `${whose}|${week}`;
+    untrack(() => {
+      const switched = key !== lastKey;
+      lastKey = key;
+      for (const d of [1, 2, 3, 4, 5]) {
+        if (switched || justSaved.has(d) || !dirty(d)) {
+          drafts[d] = structuredClone($state.snapshot(f[d]));
+          saved[d] = JSON.stringify(f[d]);
+        }
+      }
     });
-    await store.tidyBlocks(whose);
-    editing = null;
+  });
+  function dirty(d: number) {
+    return !!drafts[d] && !!saved[d] && JSON.stringify(drafts[d]) !== saved[d];
   }
-  async function remove() {
-    if (!editing?.id) return;
-    await store.removeBlock(editing.id);
-    editing = null;
+
+  function problem(h: HalfDraft): string | null {
+    if (!h.on) return null;
+    const s = fromTimeInput(h.start);
+    const e = fromTimeInput(h.end);
+    if (e <= s) return 'La fin doit être après le début.';
+    for (const p of h.pauses) {
+      const at = fromTimeInput(p.at);
+      if (at <= s || at >= e) return `La pause de ${fmtMin(at)} doit être entre ${fmtMin(s)} et ${fmtMin(e)}.`;
+      if (!(p.minutes > 0)) return 'Donne la durée de chaque pause.';
+    }
+    return null;
   }
+
+  function addPause(h: HalfDraft) {
+    const s = fromTimeInput(h.start);
+    const e = fromTimeInput(h.end);
+    h.pauses.push({ at: toTimeInput(Math.round((s + (e - s) / 2) / 5) * 5), minutes: 15 });
+  }
+
+  let busy = $state(false);
+  async function save(d: number) {
+    const draft = drafts[d];
+    if (HALVES.some((h) => problem(draft[h.key]))) return;
+    busy = true;
+    let blocks = store.data.blocks.slice();
+    const upsert = new Map<string, (typeof blocks)[number]>();
+    const remove = new Set<string>();
+    const before = JSON.parse(saved[d] ?? '{}') as DayDraft;
+    for (const h of HALVES) {
+      const x = draft[h.key];
+      if (JSON.stringify(x) === JSON.stringify(before[h.key])) continue; // untouched half: leave it as it is
+      const value: HalfDay | null = x.on
+        ? { start: fromTimeInput(x.start), end: fromTimeInput(x.end), pauses: x.pauses.map((p) => ({ at: fromTimeInput(p.at), minutes: Number(p.minutes) })) }
+        : null;
+      const r = writeHalf(blocks, whose, d, h.key, week, value, uid);
+      for (const id of r.remove) {
+        remove.add(id);
+        upsert.delete(id);
+      }
+      for (const b of r.upsert) upsert.set(b.id, b);
+      blocks = [...blocks.filter((b) => !r.remove.includes(b.id)), ...r.upsert];
+    }
+    justSaved.add(d);
+    setTimeout(() => justSaved.delete(d), 4000);
+    await store.replaceBlocks([...upsert.values()], [...remove]);
+    untrack(() => {
+      drafts[d] = structuredClone($state.snapshot(fresh[d]));
+      saved[d] = JSON.stringify(fresh[d]);
+    });
+    busy = false;
+  }
+
+  const pos = (m: number) => Math.max(0, Math.min(100, ((m - 8 * 60) / (10 * 60)) * 100));
+  const segs = (d: number) =>
+    HALVES.flatMap((h) => {
+      const x = drafts[d]?.[h.key];
+      if (!x?.on) return [];
+      const s = fromTimeInput(x.start);
+      const e = fromTimeInput(x.end);
+      if (e <= s) return [];
+      const cuts = x.pauses.map((p) => [fromTimeInput(p.at), fromTimeInput(p.at) + Number(p.minutes)]).sort((a, b) => a[0] - b[0]);
+      const out: [number, number][] = [];
+      let c = s;
+      for (const [a, b] of cuts) {
+        if (a > c) out.push([c, Math.min(a, e)]);
+        c = Math.max(c, b);
+      }
+      if (c < e) out.push([c, e]);
+      return out;
+    });
 </script>
 
 <div class="tt">
-  <p class="intro">Les heures où {whose === store.me ? 'tu es' : `${store.name(whose)} est`} en cours. L'appli ne propose jamais rien pendant ces moments.</p>
+  <p class="intro">
+    Pour chaque jour : les heures de cours du matin et de l'après-midi, puis les pauses. L'appli ne propose jamais rien pendant les cours.
+  </p>
 
   <div class="bar">
     <div class="choices" role="group" aria-label="Emploi du temps de">
       {#each store.data.members as m (m.slug)}
-        <button aria-pressed={whose === m.slug} onclick={() => ((whose = m.slug), (editing = null))}><span class="dot {m.slug}"></span>&nbsp;{m.slug === store.me ? 'Moi' : m.name}</button>
+        <button aria-pressed={whose === m.slug} onclick={() => (whose = m.slug)}><span class="dot {m.slug}"></span>&nbsp;{m.slug === store.me ? 'Moi' : m.name}</button>
       {/each}
     </div>
-    <div class="choices" role="group" aria-label="Semaine affichée">
+    <div class="choices" role="group" aria-label="Semaine">
       {#each ['Q1', 'Q2'] as const as w}
-        <button aria-pressed={week === w} onclick={() => ((week = w), (editing = null))}>Semaine {w === 'Q1' ? '1' : '2'}{w === thisWeek ? ' (en cours)' : ''}</button>
+        <button aria-pressed={week === w} onclick={() => (week = w)}>Semaine {w === 'Q1' ? '1' : '2'}{w === thisWeek ? ' (en cours)' : ''}</button>
       {/each}
     </div>
+    <p class="hint">Si la semaine 1 et la semaine 2 sont pareilles, remplis-en une seule : l'autre suit.</p>
   </div>
 
-  {#each days as { d, shown, other } (d)}
-    <div class="day">
-      <div class="head">
+  {#each [1, 2, 3, 4, 5] as d (d)}
+    {@const draft = drafts[d]}
+    {#if draft}
+      <div class="day">
         <h3>{DAYS[d]}</h3>
-        <button class="btn btn-quiet add" onclick={() => openNew(d)}>+ Ajouter un cours</button>
-      </div>
+        <div class="strip {whose}" aria-hidden="true">
+          {#each segs(d) as [s, e]}<i style="left: {pos(s)}%; width: {pos(e) - pos(s)}%"></i>{/each}
+          <span class="t8">8h</span><span class="t13">13h</span><span class="t18">18h</span>
+        </div>
 
-      <div class="strip {whose}" aria-hidden="true">
-        {#each shown as b (b.id)}
-          <i class:only={b.parity !== 'all'} style="left: {pos(b.start_min)}%; width: {pos(b.end_min) - pos(b.start_min)}%"></i>
+        {#each HALVES as h (h.key)}
+          {@const x = draft[h.key]}
+          <div class="half">
+            <label class="toggle">
+              <input type="checkbox" bind:checked={x.on} />
+              <span>{h.label}</span>
+            </label>
+            {#if x.on}
+              <div class="hours">
+                <span>de</span>
+                <input class="input time tabular" type="time" step="300" bind:value={x.start} aria-label="{h.label} : début" />
+                <span>à</span>
+                <input class="input time tabular" type="time" step="300" bind:value={x.end} aria-label="{h.label} : fin" />
+              </div>
+              {#each x.pauses as p, i}
+                <div class="pause">
+                  <span>Pause à</span>
+                  <input class="input time tabular" type="time" step="300" bind:value={p.at} aria-label="Heure de la pause" />
+                  <span>de</span>
+                  <input class="input mins tabular" type="number" inputmode="numeric" min="5" step="5" bind:value={p.minutes} aria-label="Durée de la pause en minutes" />
+                  <span>min</span>
+                  <button class="x" onclick={() => x.pauses.splice(i, 1)} aria-label="Retirer cette pause">
+                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+                  </button>
+                </div>
+              {/each}
+              <button class="btn btn-quiet addp" onclick={() => addPause(x)}>+ {x.pauses.length ? 'Une autre pause' : 'Ajouter une pause'}</button>
+              {#if problem(x)}<p class="problem">{problem(x)}</p>{/if}
+            {:else}
+              <span class="off">Pas cours</span>
+            {/if}
+          </div>
         {/each}
-        <span class="t8">8h</span><span class="t13">13h</span><span class="t18">18h</span>
+
+        {#if dirty(d)}
+          <div class="save">
+            <button class="btn btn-ink" disabled={busy || HALVES.some((h) => problem(draft[h.key]))} onclick={() => save(d)}>Enregistrer {DAYS[d].toLowerCase()}</button>
+            <button class="btn btn-quiet" onclick={() => (drafts[d] = read(d))}>Annuler</button>
+          </div>
+        {/if}
       </div>
-
-      {#if shown.length === 0}
-        <p class="none">Pas cours{week ? ` en semaine ${week === 'Q1' ? '1' : '2'}` : ''}.</p>
-      {/if}
-
-      <ul>
-        {#each shown as b (b.id)}
-          <li>
-            <button class="row" class:open={editing?.id === b.id} onclick={() => (editing?.id === b.id ? (editing = null) : openEdit(b))}>
-              <span class="hours tabular">{fmtMin(b.start_min)} à {fmtMin(b.end_min)}</span>
-              <span class="weeks" class:only={b.parity !== 'all'}>{parityText(b.parity)}</span>
-              <span class="chev" aria-hidden="true">Modifier</span>
-            </button>
-            {#if editing?.id === b.id}{@render editor()}{/if}
-          </li>
-        {/each}
-      </ul>
-      {#if editing && editing.id === null && editing.day === d}{@render editor()}{/if}
-
-      {#if other}
-        <p class="other">+ {other} cours seulement en semaine {week === 'Q1' ? '2' : '1'}</p>
-      {/if}
-    </div>
+    {/if}
   {/each}
 </div>
-
-{#snippet editor()}
-  <div class="editor">
-    <div class="times">
-      <label class="field"><span>Début</span><input class="input tabular" type="time" step="300" bind:value={eFrom} /></label>
-      <label class="field"><span>Fin</span><input class="input tabular" type="time" step="300" bind:value={eTo} /></label>
-    </div>
-    <div class="field">
-      <span>Quelles semaines ?</span>
-      <div class="choices" role="group" aria-label="Quelles semaines">
-        <button aria-pressed={eParity === 'all'} onclick={() => (eParity = 'all')}>Toutes</button>
-        <button aria-pressed={eParity === 'Q1'} onclick={() => (eParity = 'Q1')}>Semaine 1 seulement</button>
-        <button aria-pressed={eParity === 'Q2'} onclick={() => (eParity = 'Q2')}>Semaine 2 seulement</button>
-      </div>
-    </div>
-    {#if !valid}<p class="problem">La fin doit être après le début.</p>{/if}
-    <div class="actions">
-      <button class="btn btn-ink" disabled={!valid} onclick={save}>{editing?.id ? 'Enregistrer' : 'Ajouter ce cours'}</button>
-      <button class="btn btn-quiet" onclick={() => (editing = null)}>Annuler</button>
-      {#if editing?.id}
-        {#if confirmDelete}
-          <button class="btn btn-danger" onclick={remove}>Oui, supprimer</button>
-        {:else}
-          <button class="btn btn-quiet del" onclick={() => (confirmDelete = true)}>Supprimer ce cours</button>
-        {/if}
-      {/if}
-    </div>
-    <p class="hint">Deux cours qui se suivent sans pause sont regroupés tout seuls.</p>
-  </div>
-{/snippet}
 
 <style>
   .tt {
     display: grid;
     gap: 0.75rem;
+    min-width: 0;
   }
   .intro {
     color: var(--ink-2);
@@ -174,38 +224,32 @@
     display: grid;
     gap: 0.5rem;
   }
-  .day {
-    padding: 0.9rem 0 0.4rem;
-    border-top: 1px solid var(--rule);
+  .hint {
+    font-size: 0.85rem;
+    color: var(--muted);
   }
-  .head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+  .day {
+    display: grid;
+    gap: 0.5rem;
+    padding: 1rem 0 0.75rem;
+    border-top: 1px solid var(--rule);
+    min-width: 0;
   }
   h3 {
-    font-size: 1.1rem;
+    font-size: 1.15rem;
   }
-  .add {
-    min-height: 36px;
-    padding: 0 0.5rem;
-    font-size: 0.9rem;
-    color: var(--ink);
-  }
-
-  /* the day at a glance, 8h to 18h */
   .strip {
     position: relative;
-    height: 14px;
-    margin: 0.4rem 0 1.3rem;
-    border-radius: 7px;
+    height: 12px;
+    margin: 0 0 1.2rem;
+    border-radius: 6px;
     background: var(--paper-2);
   }
   .strip i {
     position: absolute;
     top: 0;
     bottom: 0;
-    border-radius: 7px;
+    border-radius: 6px;
   }
   .strip.raphael i {
     background: var(--pink);
@@ -213,12 +257,9 @@
   .strip.noan i {
     background: var(--blue);
   }
-  .strip i.only {
-    opacity: 0.55;
-  }
   .strip span {
     position: absolute;
-    top: 16px;
+    top: 14px;
     font-size: 0.66rem;
     color: var(--muted);
     transform: translateX(-50%);
@@ -232,83 +273,74 @@
   }
   .t18 {
     right: 0;
-    left: auto;
     transform: none !important;
   }
-
-  ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  .row {
-    width: 100%;
+  .half {
     display: grid;
-    grid-template-columns: auto 1fr auto;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.6rem 0.1rem;
-    text-align: left;
-    border-radius: var(--r-s);
-  }
-  .row:hover,
-  .row.open {
+    gap: 0.45rem;
+    padding: 0.65rem 0.75rem;
+    border-radius: var(--r-m);
     background: var(--paper-2);
+    min-width: 0;
   }
-  .hours {
+  .toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
     font-weight: 700;
   }
-  .weeks {
-    font-size: 0.85rem;
-    color: var(--muted);
+  .toggle input {
+    width: 22px;
+    height: 22px;
+    accent-color: var(--ink);
   }
-  .weeks.only {
-    color: var(--ink);
-    font-weight: 600;
-  }
-  .chev {
-    font-size: 0.8rem;
-    color: var(--ink-2);
-  }
-  .none,
-  .other {
-    font-size: 0.88rem;
-    color: var(--muted);
-  }
-  .other {
-    margin-top: 0.25rem;
-  }
-
-  .editor {
-    display: grid;
-    gap: 0.8rem;
-    padding: 0.9rem;
-    margin: 0.25rem 0 0.75rem;
-    border-radius: var(--r-m);
-    background: var(--sheet);
-    box-shadow: inset 0 0 0 1.5px var(--ink);
-  }
-  .times {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.75rem;
-  }
-  .actions {
+  .hours,
+  .pause {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem;
     align-items: center;
+    gap: 0.4rem;
+    font-size: 0.95rem;
+    color: var(--ink-2);
   }
-  .del {
-    margin-left: auto;
-    color: var(--bad);
+  .time {
+    width: 5.7rem;
+    min-height: 42px;
+    padding: 0.35rem 0.6rem;
+  }
+  .time::-webkit-calendar-picker-indicator {
+    display: none;
+  }
+  .mins {
+    width: 3.6rem;
+    min-height: 42px;
+    padding: 0.35rem 0.6rem;
+  }
+  .x {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    color: var(--muted);
+  }
+  .addp {
+    justify-self: start;
+    min-height: 36px;
+    padding: 0;
+    font-size: 0.9rem;
+  }
+  .off {
+    font-size: 0.9rem;
+    color: var(--muted);
   }
   .problem {
     color: var(--bad);
     font-size: 0.9rem;
   }
-  .hint {
-    font-size: 0.8rem;
-    color: var(--muted);
+  .save {
+    display: flex;
+    gap: 0.25rem;
+    flex-wrap: wrap;
   }
 </style>

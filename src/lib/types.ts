@@ -78,6 +78,20 @@ export interface Activity {
   created_at: string;
 }
 
+export interface Report {
+  id: string;
+  member: Slug;
+  kind: 'bug' | 'idee' | 'autre';
+  text: string;
+  status: 'recu' | 'en_cours' | 'fait' | 'question' | 'impossible';
+  progress: number;
+  step: string | null;
+  reply: string | null;
+  heartbeat_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface Vacation {
   from: string; // YYYY-MM-DD inclusive
   to: string; // YYYY-MM-DD inclusive

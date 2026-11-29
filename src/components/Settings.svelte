@@ -2,6 +2,8 @@
   import { backend, store } from '../lib/store.svelte.ts';
   import { releaseDate, version } from '../lib/version.svelte.ts';
   import TimetableEditor from './TimetableEditor.svelte';
+
+  let { onreport }: { onreport: () => void } = $props();
   import { fmtMin, mondayOf, parityOf, ymd } from '../lib/engine.ts';
   import { fromTimeInput, longDate, toTimeInput, uid } from '../lib/format.ts';
   import type { Parity, SchoolBlock, Slug } from '../lib/types.ts';
@@ -60,6 +62,12 @@
 </script>
 
 <div class="settings">
+  <section>
+    <h2>Un problème, une idée ?</h2>
+    <p>Dis-le à Claude : il corrige et met l'appli à jour tout seul, et tu vois où il en est.</p>
+    <button class="btn btn-ink left" onclick={onreport}>Signaler un problème</button>
+  </section>
+
   <section>
     <h2>Toi</h2>
     <p class="me"><span class="dot {store.me}"></span>{store.me ? store.name(store.me) : ''}</p>

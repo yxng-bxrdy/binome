@@ -18,7 +18,7 @@ export interface FeatureGroup {
   items: Feature[];
 }
 
-export const FEATURES_VERSION = '2026-11-29f';
+export const FEATURES_VERSION = '2026-11-29g';
 
 export const FEATURES: FeatureGroup[] = [
   {
@@ -182,6 +182,13 @@ export const FEATURES: FeatureGroup[] = [
   {
     title: 'Avec Claude',
     items: [
+      {
+        title: 'Signaler un problème ou une idée',
+        text: 'Écris ce qui ne marche pas, ou ce que tu voudrais. Claude le corrige et met l’appli à jour tout seul (quand l’ordinateur de Raphaël est allumé), et une barre montre où il en est. S’il n’a plus de crédit, la mise à jour se met en pause sans rien casser et reprend plus tard.',
+        where: 'Réglages, ou en haut de cette page.',
+        go: 'reglages',
+        added: '2026-11-29',
+      },
       {
         title: 'Parle à Claude, il met l’appli à jour',
         text: "« Ajoute un appel à… », « Noan est occupé jeudi soir », « recopie les réponses des appels dans le coffre » : Claude s’en occupe.",

@@ -10,6 +10,8 @@
   import CallScreen from './components/CallScreen.svelte';
   import Features from './components/Features.svelte';
   import UpdateBanner from './components/UpdateBanner.svelte';
+  import UpdateProgress from './components/UpdateProgress.svelte';
+  import ReportSheet from './components/ReportSheet.svelte';
   import { version } from './lib/version.svelte.ts';
   import { FEATURES_VERSION, type Go } from './lib/features.ts';
   import Feed from './components/Feed.svelte';
@@ -50,6 +52,7 @@
   let busyDay = $state<string | null>(null);
   let menu = $state(false);
   let calling = $state<Task | null>(null);
+  let reporting = $state(false);
 
   // "Fonctions" page: a dot on the tab when features were added since the last visit
   const featuresSeenAtLoad = localStorage.getItem('binome-features') ?? '';
@@ -198,9 +201,9 @@
       {:else if tab === 'fil'}
         <Feed ontask={openTask} />
       {:else if tab === 'fonctions'}
-        <Features ongo={goFeature} seenBefore={featuresSeenAtLoad} />
+        <Features ongo={goFeature} seenBefore={featuresSeenAtLoad} onreport={() => (reporting = true)} />
       {:else}
-        <Settings />
+        <Settings onreport={() => (reporting = true)} />
       {/if}
     </main>
 
@@ -234,6 +237,12 @@
   <Sheet open={creating} onclose={() => (creating = false)} title="Nouvel événement">
     <NewTask oncreated={(t) => ((creating = false), setTimeout(() => openTask(t), 250))} />
   </Sheet>
+
+  <Sheet open={reporting} onclose={() => (reporting = false)} title="Signaler un problème">
+    <ReportSheet />
+  </Sheet>
+
+  <UpdateProgress onopen={() => (reporting = true)} />
 
   <Sheet open={!!busyDay} onclose={() => (busyDay = null)} title="Mon emploi du temps change">
     {#if busyDay}<Busy day={busyDay} />{/if}

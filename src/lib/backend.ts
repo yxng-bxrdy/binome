@@ -3,7 +3,7 @@
 // in two tabs (one per person) with no account at all.
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { Activity, Member, SchoolBlock, Settings, Slug, Task, TimeException } from './types.ts';
+import type { Activity, Member, Report, SchoolBlock, Settings, Slug, Task, TimeException } from './types.ts';
 
 export interface Snapshot {
   members: Member[];
@@ -12,9 +12,10 @@ export interface Snapshot {
   tasks: Task[];
   settings: Settings;
   activity: Activity[];
+  reports: Report[];
 }
 
-export type Table = 'tasks' | 'exceptions' | 'school_blocks' | 'activity';
+export type Table = 'tasks' | 'exceptions' | 'school_blocks' | 'activity' | 'reports';
 
 export interface Backend {
   mode: 'supabase' | 'local';
@@ -93,6 +94,7 @@ function supabaseBackend(url: string, key: string): Backend {
         all<{ key: string; value: unknown }>('settings'),
         sb.from('activity').select('*').order('created_at', { ascending: false }).limit(80).then((r) => (r.data ?? []) as Activity[]),
       ]);
+      const reports = await sb.from('reports').select('*').order('created_at', { ascending: false }).limit(40).then((r) => (r.data ?? []) as Report[]);
       const settings = { ...DEFAULT_SETTINGS } as Record<string, unknown>;
       for (const r of settingsRows) settings[r.key] = r.value;
       return {
@@ -102,6 +104,7 @@ function supabaseBackend(url: string, key: string): Backend {
         tasks,
         settings: settings as unknown as Settings,
         activity,
+        reports,
       };
     },
     onChange(cb) {
@@ -111,7 +114,7 @@ function supabaseBackend(url: string, key: string): Backend {
         timer = setTimeout(cb, 120);
       };
       const ch = sb.channel('binome');
-      for (const t of ['tasks', 'exceptions', 'school_blocks', 'activity', 'settings'])
+      for (const t of ['tasks', 'exceptions', 'school_blocks', 'activity', 'settings', 'reports'])
         ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, later);
       ch.subscribe();
       // Coming back to the app after a while: refresh.
@@ -190,11 +193,12 @@ function localBackend(): Backend {
       tasks: seed.tasks ?? [],
       settings: { ...DEFAULT_SETTINGS, ...(seed.settings ?? {}) },
       activity: [],
+      reports: [],
     };
     write(fresh);
     return fresh;
   };
-  const tableKey = (t: Table) => (t === 'school_blocks' ? 'blocks' : t) as 'tasks' | 'exceptions' | 'blocks' | 'activity';
+  const tableKey = (t: Table) => (t === 'school_blocks' ? 'blocks' : t) as 'tasks' | 'exceptions' | 'blocks' | 'activity' | 'reports';
 
   return {
     mode: 'local',
@@ -215,7 +219,7 @@ function localBackend(): Backend {
     },
     async load() {
       const s = await ensure();
-      return { ...s, activity: [...s.activity].sort((a, b) => b.created_at.localeCompare(a.created_at)) };
+      return { ...s, reports: s.reports ?? [], activity: [...s.activity].sort((a, b) => b.created_at.localeCompare(a.created_at)) };
     },
     onChange(cb) {
       listeners.add(cb);
@@ -223,6 +227,7 @@ function localBackend(): Backend {
     },
     async upsert(table, row) {
       const s = await ensure();
+      s.reports ??= [];
       const list = s[tableKey(table)] as unknown as { id: string }[];
       const i = list.findIndex((r) => r.id === row.id);
       if (i >= 0) list[i] = { ...list[i], ...row };

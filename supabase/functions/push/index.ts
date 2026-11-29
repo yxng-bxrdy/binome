@@ -19,9 +19,10 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   const db = admin();
 
-  // The caller must be one of the two members (or the service key used by Claude).
+  // The caller must be one of the two members, or Claude (who sends the shared server secret).
   const token = (req.headers.get('authorization') ?? '').replace('Bearer ', '');
-  if (token !== Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) {
+  const isClaude = !!Deno.env.get('CRON_SECRET') && req.headers.get('x-cron-secret') === Deno.env.get('CRON_SECRET');
+  if (!isClaude) {
     const { data: u } = await db.auth.getUser(token);
     const { data: m } = await db.from('devices').select('member').eq('user_id', u.user?.id ?? '').maybeSingle();
     if (!m) return new Response('forbidden', { status: 403, headers: cors });

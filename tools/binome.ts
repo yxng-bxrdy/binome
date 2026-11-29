@@ -8,6 +8,8 @@
 //   node tools/binome.ts seed private/seed.json     (first setup only)
 //   node tools/binome.ts guide private/guide.json   (the call guide)
 //   node tools/binome.ts reponses                   (answers of finished calls, for the vault)
+//   node tools/binome.ts signalements               (reports waiting for Claude)
+//   node tools/binome.ts avancement <id> 50 "Correction en cours" [en_cours|fait|question|impossible] ["réponse"]
 //
 // Keys come from ~/.config/binome/env (SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY). Never commit them.
 
@@ -61,7 +63,13 @@ async function world(): Promise<World & { activity: Activity[] }> {
 async function log(type: Activity['type'], message: string, task_id: string | null, target: Activity['target'] = 'both') {
   const a = { id: randomUUID(), type, actor: 'claude', task_id, message, target, created_at: new Date().toISOString() };
   await upsert('activity', a);
-  await fetch(`${URL_}/functions/v1/push`, { method: 'POST', headers, body: JSON.stringify({ activity_id: a.id }) }).catch(() => {});
+  // the push function recognises Claude by the server secret
+  const r = await fetch(`${URL_}/functions/v1/push`, {
+    method: 'POST',
+    headers: { ...headers, 'x-cron-secret': env.CRON_SECRET ?? '' },
+    body: JSON.stringify({ activity_id: a.id }),
+  }).catch(() => null);
+  if (!r?.ok) console.error(`Notification non envoyée (${r?.status ?? 'réseau'}). Le message est quand même dans le fil.`);
 }
 
 function toTask(input: Partial<Task> & { title: string }): Task {
@@ -144,6 +152,27 @@ switch (cmd) {
     console.log(`${w.blocks.length} cours avant, ${keep.length} après (${remove.length} regroupés).`);
     break;
   }
+  case 'signalements': {
+    // reports waiting for Claude, oldest first (stuck "en_cours" ones included, to resume them)
+    const all = await get('reports?select=*&order=created_at.asc');
+    const todo = all.filter((r: { status: string }) => r.status === 'recu' || r.status === 'en_cours');
+    console.log(JSON.stringify(todo, null, 2));
+    break;
+  }
+  case 'avancement': {
+    // node tools/binome.ts avancement <id> <pourcent> "<étape>" [statut] ["réponse"]
+    const [id, pct, step, status, reply] = process.argv.slice(3);
+    const body: Record<string, unknown> = { progress: Math.max(0, Math.min(100, Number(pct))), step, heartbeat_at: new Date().toISOString() };
+    body.status = status ?? 'en_cours';
+    if (reply) body.reply = reply;
+    await patch('reports', id, body);
+    if (status === 'question' || status === 'impossible') {
+      const r = (await get(`reports?select=member&id=eq.${encodeURIComponent(id)}`))[0];
+      if (r) await log('retry', `Claude a une réponse sur ton signalement : ${reply ?? step}`, null, r.member);
+    }
+    console.log(`Signalement ${id.slice(0, 8)} : ${body.progress} %, ${step}`);
+    break;
+  }
   case 'guide': {
     // the call guide + the yes/no test, kept in the database rather than in the public code
     const g = JSON.parse(readFileSync(a1, 'utf8'));
@@ -168,5 +197,5 @@ switch (cmd) {
     break;
   }
   default:
-    console.log('Commandes : etat, ajouter, importer, modifier, occupe, annule-cours, guide, reponses, seed');
+    console.log('Commandes : etat, ajouter, importer, modifier, occupe, annule-cours, guide, reponses, signalements, avancement, maj, simplifier, seed');
 }
