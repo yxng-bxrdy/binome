@@ -36,7 +36,7 @@
   <p class="when tabular">{when(start, store.now)}<span>, jusqu'à {hour(start + task.duration_min * 60_000)} ({duration(task.duration_min)}){#if task.slot_member === 'both'}, pour vous deux{/if}</span></p>
 
   <div class="rating">
-    <Signal level={rating.level} />
+    <Signal level={rating.level} /> <span class="sc tabular">{rating.score} sur 100</span>
     <ul>
       {#each rating.reasons.slice(0, 3) as r}
         <li class:minus={r.effect < 0}>{r.text}</li>
@@ -99,6 +99,10 @@
   .rating {
     display: grid;
     gap: 0.4rem;
+  }
+  .sc {
+    font-size: 0.85rem;
+    color: var(--ink-2);
   }
   ul {
     margin: 0;

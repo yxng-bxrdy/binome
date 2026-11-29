@@ -9,7 +9,8 @@
 
   let { ontask, onnew }: { ontask: (t: Task) => void; onnew: () => void } = $props();
 
-  const visible = (t: Task) => t.assignee === 'any' || t.assignee === 'both' || t.assignee === store.me || t.slot_member === store.me;
+  // "mine": given to me (or to both of us), or booked / asked for me. "Le premier libre" is not anyone's yet.
+  const visible = (t: Task) => t.assignee === store.me || t.assignee === 'both' || t.slot_member === store.me || t.slot_member === 'both';
   let onlyMine = $state(false);
 
   const pending = $derived(
@@ -68,7 +69,12 @@
     </button>
   </div>
 
-  {#if pending.length === 0}
+  {#if pending.length === 0 && onlyMine}
+    <div class="empty">
+      <p>Aucun événement à placer n'est pour toi seul. Les appels « pour le premier libre » sont dans « Tout ».</p>
+      <button class="btn btn-line" onclick={() => (onlyMine = false)}>Tout voir</button>
+    </div>
+  {:else if pending.length === 0}
     <div class="empty">
       <p>Rien à placer pour l'instant.</p>
       <button class="btn btn-line" onclick={onnew}>Ajouter un événement</button>

@@ -267,3 +267,17 @@ describe('suggestions for "either of us"', () => {
     for (const r of recos) expect(r.member).toBe('raphael');
   });
 });
+
+describe('calibration: the words must mean something', () => {
+  it('outside the guide hours is bad, lunch is bad, only the real best is very good', () => {
+    const w = world();
+    expect(rateSlot(w, call(), at('2026-12-01', 16 * 60 + 30), SUNDAY_NIGHT).level).toBeLessThanOrEqual(2);
+    expect(rateSlot(w, call(), at('2026-12-01', 12 * 60 + 30), SUNDAY_NIGHT).level).toBeLessThanOrEqual(2);
+    expect(rateSlot(w, call(), at('2026-12-01', 10 * 60), SUNDAY_NIGHT).level).toBe(5);
+  });
+
+  it('a perfect slot is not automatically 100', () => {
+    const r = rateSlot(world(), call(), at('2026-12-01', 10 * 60), SUNDAY_NIGHT);
+    expect(r.score).toBeLessThan(100);
+  });
+});

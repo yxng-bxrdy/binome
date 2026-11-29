@@ -73,6 +73,7 @@
       </p>
       {#if current}
         <Signal level={current.level} size="l" />
+        <p class="score tabular">Note : <b>{current.score}</b> sur 100</p>
         {#if current.conflict}
           <p class="warn">{current.reasons[0]?.text}. Il vaut mieux déplacer ce créneau.</p>
         {/if}
@@ -130,6 +131,7 @@
           </button>
           {#if open === i}
             <div class="why">
+              <p class="score tabular">Note : <b>{r.score}</b> sur 100</p>
               <ul>
                 {#each r.reasons.slice(0, 4) as reason}
                   <li class:minus={reason.effect < 0}>{reason.text}</li>
@@ -160,6 +162,7 @@
         {#if picked}
           <div class="verdict" style="--c: var(--l{picked.level})">
             <Signal level={picked.level} size="l" />
+            <p class="score tabular">Note : <b>{picked.score}</b> sur 100</p>
             <ul>
               {#each picked.reasons.slice(0, 3) as reason}
                 <li class:minus={reason.effect < 0}>{reason.text}</li>
@@ -373,6 +376,15 @@
   }
   .small {
     font-size: 0.85rem;
+  }
+  .score {
+    font-size: 0.85rem;
+    color: var(--ink-2);
+  }
+  .score b {
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    color: var(--ink);
   }
   .forwho {
     margin-top: -0.25rem;

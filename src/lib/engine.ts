@@ -176,10 +176,10 @@ export function freeGaps(world: World, members: Slug[], day: string, from = DAY_
 // ---------- scoring ----------
 
 function levelFor(score: number): Level {
-  if (score >= 80) return 5;
-  if (score >= 65) return 4;
-  if (score >= 50) return 3;
-  if (score >= 30) return 2;
+  if (score >= 82) return 5;
+  if (score >= 68) return 4;
+  if (score >= 55) return 3;
+  if (score >= 35) return 2;
   return 1;
 }
 
@@ -202,7 +202,8 @@ function scoreFor(world: World, task: Task, start: number, member: Slug | 'both'
   const people: Slug[] = member === 'both' ? ['raphael', 'noan'] : [member];
   const name = (s: Slug) => world.members.find((m) => m.slug === s)?.name ?? s;
   const reasons: Reason[] = [];
-  let score = 70;
+  // start in the middle: a slot has to earn its "très bon"
+  let score = 50;
   let conflict = false;
   const add = (effect: number, text: string) => {
     if (reasons.some((r) => r.text === text)) return; // same reason for both people counts once
