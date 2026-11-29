@@ -5,11 +5,14 @@ Deux lycéens qui montent une entreprise. Ils doivent caser des appels à des or
 (ouverts 9 h-12 h / 14 h-17 h 30) dans des emplois du temps scolaires déjà pleins.
 Matière de départ : la grille Pronote colorée et la feuille d'emploi du temps pliée.
 
-## Idée forte (le seul endroit où on est audacieux)
-La semaine est imprimée en **risographie à deux encres** : Raphaël en rose fluo,
-Noan en bleu. Les deux couches se superposent dans la même colonne
-(`mix-blend-mode: multiply`) : là où les deux sont pris, ça devient violet ; le papier
-qui reste visible, c'est le temps libre. Le créneau conseillé est passé au surligneur jaune.
+## Idée forte
+Deux encres : Raphaël en rose, Noan en bleu (logo imprimé légèrement décalé, icône à deux cercles).
+
+Essai abandonné le 2026-11-29 : superposer les deux emplois du temps dans la même colonne
+(`multiply`, violet quand les deux sont pris). Raphaël n'y comprenait rien. Règle retenue :
+**jamais de couleurs mélangées, tout est écrit**. Sur iPhone, un jour à la fois, « Toi » à gauche,
+l'autre à droite, chaque bloc écrit (« Cours 8h30-11h30 »), et une bande jaune
+« Libres tous les deux, 1 h 30 ». Sur Mac, la semaine garde deux colonnes côte à côte par jour.
 
 La note d'un créneau s'affiche comme les **barres de réseau d'un téléphone** (1 à 5),
 puisque la plupart des événements sont des appels.
