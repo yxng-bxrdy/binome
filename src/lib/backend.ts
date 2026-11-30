@@ -133,7 +133,9 @@ function supabaseBackend(url: string, key: string): Backend {
       };
     },
     async upsert(table, row) {
-      const { error } = await sb.from(table).upsert(row as never);
+      // messages can be created but never changed (security rule), so they are inserted
+      const q = table === 'messages' ? sb.from(table).insert(row as never) : sb.from(table).upsert(row as never);
+      const { error } = await q;
       if (error) throw error;
     },
     async remove(table, id) {
