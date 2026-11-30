@@ -341,7 +341,8 @@
   </Sheet>
 {/if}
 
-<div class="safe-top" class:scrolled={scrolled && store.phase === 'ready' && !(tab === 'fil' && filView === 'messages')} aria-hidden="true">
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+<div class="safe-top" class:scrolled={scrolled && store.phase === 'ready' && !(tab === 'fil' && filView === 'messages')} aria-hidden="true" onclick={() => scrollTo({ top: 0, behavior: 'smooth' })}>
   <span>{compactTitle}</span>
 </div>
 <UpdateBanner />
@@ -653,11 +654,27 @@
     transition: height 0.3s cubic-bezier(0.32, 0.72, 0, 1), box-shadow 0.3s;
     /* frosted glass: strong blur, and enough colour that nothing stays readable behind it,
        even where the blur is not drawn */
-    background: linear-gradient(180deg, color-mix(in srgb, var(--paper) 94%, transparent), color-mix(in srgb, var(--paper) 86%, transparent));
-    -webkit-backdrop-filter: blur(24px) saturate(1.8);
-    backdrop-filter: blur(24px) saturate(1.8);
-    transform: translateZ(0); /* its own layer: Safari then draws the blur reliably */
+    /* same recipe as the tab bar, which Safari blurs correctly: no pointer-events:none
+       (Safari can skip the blur of a layer that ignores touches), no forced 3D layer */
+    background: color-mix(in srgb, var(--paper) 72%, transparent);
+    -webkit-backdrop-filter: blur(20px) saturate(1.8);
+    backdrop-filter: blur(20px) saturate(1.8);
+  }
+  /* a soft edge under the bar, so content fades into it instead of being cut */
+  .safe-top::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    height: 14px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--paper) 55%, transparent), transparent);
     pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .safe-top.scrolled::after {
+    opacity: 1;
   }
   .safe-top span {
     padding-bottom: 0.65rem;
