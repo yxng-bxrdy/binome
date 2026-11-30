@@ -17,6 +17,7 @@
   import { FEATURES_VERSION, type Go } from './lib/features.ts';
   import Feed from './components/Feed.svelte';
   import Chat from './components/Chat.svelte';
+  import Segmented from './components/Segmented.svelte';
   import NewTask from './components/NewTask.svelte';
   import Pending from './components/Pending.svelte';
   import Settings from './components/Settings.svelte';
@@ -54,6 +55,35 @@
     selected = addDays(monday, delta > 0 ? 0 : offset >= 0 && offset < 7 ? offset : 4);
   }
   let wide = $state(matchMedia('(min-width: 900px)').matches);
+
+  // keyboard on the phone: hide the tab bar and keep things just above the keys
+  const root = document.documentElement;
+  const vv = window.visualViewport;
+  function keyboardSpace() {
+    const kb = vv ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0;
+    root.style.setProperty('--kb', `${kb}px`);
+  }
+  vv?.addEventListener('resize', keyboardSpace);
+  vv?.addEventListener('scroll', keyboardSpace);
+  const typing = (el: EventTarget | null) =>
+    el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit'].includes(el.type));
+  document.addEventListener('focusin', (e) => {
+    if (!wide && typing(e.target)) root.classList.add('kbd');
+  });
+  document.addEventListener('focusout', () => {
+    setTimeout(() => {
+      if (!typing(document.activeElement)) root.classList.remove('kbd');
+      keyboardSpace();
+    }, 60);
+  });
+  // height of the tab bar, so full-screen views stop right above it
+  let railEl = $state<HTMLElement>();
+  $effect(() => {
+    if (!railEl) return;
+    const ro = new ResizeObserver(() => root.style.setProperty('--bar', wide ? '0px' : `${railEl!.offsetHeight}px`));
+    ro.observe(railEl);
+    return () => ro.disconnect();
+  });
   matchMedia('(min-width: 900px)').addEventListener('change', (e) => (wide = e.matches));
   let shared = $state(false);
   let highlight = $state<Rating[]>([]);
@@ -64,6 +94,12 @@
   let busyDay = $state<string | null>(null);
   let menu = $state(false);
   let calling = $state<Task | null>(null);
+
+  // iOS large titles: once scrolled, the title moves into the blurred bar at the top
+  let scrolled = $state(false);
+  addEventListener('scroll', () => (scrolled = scrollY > 48), { passive: true });
+  const TITLES: Record<string, string> = { placer: 'À placer', fil: 'Fil', fonctions: 'Fonctions', reglages: 'Réglages' };
+  const compactTitle = $derived.by(() => (tab === 'semaine' ? weekLabel : TITLES[tab]));
   let reporting = $state(false);
 
   // "Fonctions" page: a dot on the tab when features were added since the last visit
@@ -153,7 +189,7 @@
   <Welcome />
 {:else}
   <div class="app">
-    <nav class="rail" aria-label="Sections">
+    <nav class="rail" aria-label="Sections" bind:this={railEl}>
       <span class="brand"><Wordmark size="s" /></span>
       <button aria-current={tab === 'semaine' ? 'page' : undefined} onclick={() => go('semaine')}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8.5 3v4M15.5 3v4" /></svg>
@@ -185,6 +221,9 @@
     </nav>
 
     <main class="main {tab}">
+      {#if tab === 'placer' || tab === 'reglages' || (tab === 'fil' && (wide || filView === 'activite'))}
+        <h1 class="large">{TITLES[tab]}</h1>
+      {/if}
       {#if tab === 'semaine'}
         <header class="top">
           <div class="title">
@@ -222,10 +261,6 @@
         <!-- large screen: the conversation and the activity side by side -->
         <div class="filgrid">
           <section class="chatcard" aria-label="Messages">
-            <header class="cardhead">
-              <span class="who"><i class="dot {store.other}"></i>{store.other ? store.name(store.other) : ''}</span>
-              <span class="sub">Messages{#if store.unreadMessages}, {store.unreadMessages} non lu{store.unreadMessages > 1 ? 's' : ''}{/if}</span>
-            </header>
             <Chat bind:context={chatContext} ontask={openTask} fill />
           </section>
           <aside class="activity">
@@ -234,15 +269,20 @@
           </aside>
         </div>
       {:else if tab === 'fil'}
-        <div class="choices filtabs" role="group" aria-label="Afficher">
-          <button aria-pressed={filView === 'messages'} onclick={() => (filView = 'messages')}>
-            Messages{#if store.unreadMessages} ({store.unreadMessages}){/if}
-          </button>
-          <button aria-pressed={filView === 'activite'} onclick={() => (filView = 'activite')}>Ce qui s'est passé</button>
-        </div>
+        {#snippet filSwitch()}
+          <Segmented
+            label="Afficher"
+            bind:value={filView}
+            options={[
+              { value: 'messages', label: 'Messages', badge: store.unreadMessages },
+              { value: 'activite', label: "Ce qui s'est passé" },
+            ]}
+          />
+        {/snippet}
         {#if filView === 'messages'}
-          <Chat bind:context={chatContext} ontask={openTask} />
+          <Chat bind:context={chatContext} ontask={openTask} top={filSwitch} />
         {:else}
+          <div class="filtabs">{@render filSwitch()}</div>
           <Feed ontask={openTask} onreply={(a) => openChat({ replyTo: a.id })} />
         {/if}
       {:else if tab === 'fonctions'}
@@ -294,7 +334,9 @@
   </Sheet>
 {/if}
 
-<div class="safe-top" aria-hidden="true"></div>
+<div class="safe-top" class:scrolled={scrolled && store.phase === 'ready' && !(tab === 'fil' && filView === 'messages')} aria-hidden="true">
+  <span>{compactTitle}</span>
+</div>
 <UpdateBanner />
 
 {#if calling}
@@ -347,6 +389,7 @@
 
   /* bottom tab bar on phones */
   .rail {
+    transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
     position: fixed;
     z-index: 20;
     left: 0;
@@ -355,10 +398,19 @@
     display: grid;
     grid-template-columns: repeat(5, 1fr);
     padding: 0.35rem 0.5rem calc(0.35rem + var(--safe-b));
-    background: color-mix(in srgb, var(--paper) 88%, transparent);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    background: var(--glass);
+    backdrop-filter: blur(24px) saturate(1.6);
+    -webkit-backdrop-filter: blur(24px) saturate(1.6);
     border-top: 1px solid var(--rule);
+  }
+  .rail::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -1px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--pink) 45%, transparent) 30%, color-mix(in srgb, var(--blue) 45%, transparent) 70%, transparent);
   }
   .brand,
   .rail .new {
@@ -408,7 +460,15 @@
     stroke-linejoin: round;
   }
   .filtabs {
-    margin: 0.5rem 0 0.25rem;
+    margin: 0.25rem 0 0.75rem;
+  }
+  :global(html.kbd) .rail,
+  :global(html.kbd) .fabwrap {
+    transform: translateY(130%);
+    pointer-events: none;
+  }
+  :global(html.kbd) {
+    --bar: 0px !important;
   }
   .badge.count {
     width: auto;
@@ -566,6 +626,13 @@
     }
   }
 
+  .large {
+    font-size: 2.15rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    font-variation-settings: 'wdth' 88;
+    margin: 0.35rem 0 0.6rem;
+  }
   .safe-top {
     position: fixed;
     z-index: 35;
@@ -573,10 +640,30 @@
     left: 0;
     right: 0;
     height: var(--safe-t);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    transition: height 0.3s cubic-bezier(0.32, 0.72, 0, 1), box-shadow 0.3s;
     background: color-mix(in srgb, var(--paper) 82%, transparent);
     backdrop-filter: blur(18px) saturate(1.4);
     -webkit-backdrop-filter: blur(18px) saturate(1.4);
     pointer-events: none;
+  }
+  .safe-top span {
+    padding-bottom: 0.65rem;
+    font-weight: 650;
+    font-size: 1rem;
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 0.25s, transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .safe-top.scrolled {
+    height: calc(var(--safe-t) + 44px);
+    box-shadow: 0 1px 0 var(--rule);
+  }
+  .safe-top.scrolled span {
+    opacity: 1;
+    transform: none;
   }
   .toast {
     position: fixed;
@@ -633,6 +720,13 @@
 
   /* ---------- large screens: side rail + week with the list beside it ---------- */
   @media (min-width: 900px) {
+    .safe-top {
+      display: none;
+    }
+    .large {
+      font-size: 2.6rem;
+      margin: 0 0 1rem;
+    }
     .rail {
       top: 0;
       right: auto;
@@ -688,16 +782,16 @@
       display: grid;
       grid-template-columns: minmax(0, 1fr) 380px;
       gap: 2rem;
-      height: calc(100dvh - 4rem);
+      height: calc(100dvh - 8rem);
     }
     .chatcard {
       display: grid;
-      grid-template-rows: auto minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
       min-height: 0;
       padding: 0 1.25rem 1rem;
       border-radius: var(--r-l);
       background: var(--sheet);
-      box-shadow: inset 0 0 0 1px var(--rule);
+      box-shadow: inset 0 0 0 1px var(--rule), var(--sheen), var(--shadow-2);
     }
     .cardhead {
       display: flex;

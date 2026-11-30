@@ -1,6 +1,18 @@
 [
   {
     "date": "2026-11-30",
+    "title": "Messages façon iMessage et design retravaillé",
+    "details": [
+      "Messages sur iPhone : la discussion prend tout l'écran, la barre d'onglets se cache quand le clavier s'ouvre, et la zone d'écriture reste collée au clavier.",
+      "Bulles regroupées quand vous écrivez plusieurs messages de suite, une seule heure par groupe, tes bulles dans ta couleur, « Vu à … » en haut.",
+      "Bouton d'envoi rond qui s'allume quand il y a du texte ; réponses rapides cachées pendant que tu écris.",
+      "Grands titres en haut des pages, qui se replient dans une barre floutée quand tu fais défiler.",
+      "Sélecteurs à pastille glissante, réglages en cartes, ombres douces et reflets, lumière d'ambiance rose et bleue très discrète, liseré rose-bleu sur la barre d'onglets.",
+      "Avatars avec ton initiale dans la discussion."
+    ]
+  },
+  {
+    "date": "2026-11-30",
     "title": "Finitions façon iPhone",
     "details": [
       "Le haut de l'écran ne montre plus le planning sous l'heure et la Dynamic Island.",

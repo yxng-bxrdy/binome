@@ -178,7 +178,7 @@
       border: 0;
       border-radius: var(--r-l);
       background: var(--sheet);
-      box-shadow: inset 0 0 0 1px var(--rule);
+      box-shadow: inset 0 0 0 1px var(--rule), var(--sheen), var(--shadow-1);
     }
     .settings > section.wide {
       column-span: all;
@@ -188,15 +188,17 @@
     display: grid;
     gap: 0;
   }
+  /* iOS "inset grouped": every setting in its own soft card */
   section {
     display: grid;
     gap: 0.75rem;
-    padding: 1.5rem 0;
-    border-top: 1px solid var(--rule);
+    padding: 1.1rem 1.15rem;
+    margin-bottom: 0.9rem;
+    border-radius: var(--r-l);
+    background: var(--sheet);
+    box-shadow: inset 0 0 0 1px var(--rule), var(--sheen), var(--shadow-1);
   }
-  section:first-child {
-    border-top: 1.5px solid var(--ink);
-  }
+
   h2 {
     font-size: 1.45rem;
     font-variation-settings: 'wdth' 85;

@@ -348,3 +348,71 @@ details[open]::details-content {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* =====================================================================
+   Polish: depth, light and material. Small things, used everywhere.
+   ===================================================================== */
+
+:root {
+  /* soft, layered shadows: one tight contact shadow and one wide ambient one */
+  --shadow-1: 0 1px 2px rgb(20 22 40 / 0.06), 0 4px 14px -6px rgb(20 22 40 / 0.12);
+  --shadow-2: 0 1px 2px rgb(20 22 40 / 0.06), 0 12px 32px -12px rgb(20 22 40 / 0.22);
+  /* a hairline of light on the top edge of raised surfaces */
+  --sheen: inset 0 1px 0 rgb(255 255 255 / 0.7);
+  --glass: color-mix(in srgb, var(--paper) 74%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 18px -8px rgb(0 0 0 / 0.5);
+    --shadow-2: 0 1px 2px rgb(0 0 0 / 0.3), 0 16px 40px -14px rgb(0 0 0 / 0.6);
+    --sheen: inset 0 1px 0 rgb(255 255 255 / 0.06);
+  }
+}
+
+/* ambient light: the two colours of the brand, barely there, behind everything */
+body::before {
+  content: '';
+  position: fixed;
+  inset: -20vh -20vw auto;
+  height: 70vh;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(40vw 30vh at 18% 30%, color-mix(in srgb, var(--pink) 9%, transparent), transparent 70%),
+    radial-gradient(40vw 30vh at 82% 20%, color-mix(in srgb, var(--blue) 9%, transparent), transparent 70%);
+}
+
+/* primary buttons: a little light from above, a soft coloured shadow below */
+.btn-ink {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ink) 86%, white), var(--ink));
+  box-shadow: var(--sheen), 0 6px 16px -8px color-mix(in srgb, var(--ink) 80%, transparent);
+}
+.btn-line {
+  background: color-mix(in srgb, var(--sheet) 60%, transparent);
+}
+
+/* text fields: a calm focus glow instead of a hard outline */
+.input:focus {
+  border-color: color-mix(in srgb, var(--blue) 70%, var(--ink));
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--blue) 15%, transparent);
+}
+
+/* toggles look like soft pills; the chosen one is raised */
+.choices button {
+  background: color-mix(in srgb, var(--sheet) 50%, transparent);
+}
+.choices button[aria-pressed='true'] {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ink) 86%, white), var(--ink));
+  box-shadow: var(--sheen), 0 4px 12px -6px color-mix(in srgb, var(--ink) 70%, transparent);
+}
+
+/* text selection and scrollbars in the brand */
+::selection {
+  background: color-mix(in srgb, var(--pink) 30%, transparent);
+}
+@media (hover: hover) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--ink) 20%, transparent) transparent;
+  }
+}

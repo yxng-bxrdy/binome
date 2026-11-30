@@ -358,6 +358,7 @@
     box-shadow: inset 0 0 0 1.5px var(--c, var(--ink));
     background: color-mix(in srgb, var(--c, transparent) 8%, transparent);
     position: relative;
+      box-shadow: inset 0 0 0 1.5px var(--c, var(--rule)), var(--sheen), var(--shadow-2);
   }
   .booked.stamp {
     animation: stamp 0.5s var(--ease);

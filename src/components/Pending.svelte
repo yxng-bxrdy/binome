@@ -68,9 +68,9 @@
 
   <div class="lists">
   <div class="bar">
-    <h2>À placer <span class="count tabular">{pending.length}</span></h2>
+    <h2>Pas encore placés <span class="count tabular">{pending.length}</span></h2>
     <button class="filter" aria-pressed={onlyMine} onclick={() => (onlyMine = !onlyMine)}>
-      Seulement les miens
+      Les miens
     </button>
   </div>
 
@@ -247,8 +247,8 @@
     padding-top: 0.75rem;
   }
   h2 {
-    font-size: 1.9rem;
-    font-variation-settings: 'wdth' 80;
+    font-size: 1.4rem;
+    font-variation-settings: 'wdth' 85;
   }
   .sub {
     font-size: 1.35rem;

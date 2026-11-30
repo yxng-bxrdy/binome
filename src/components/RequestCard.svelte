@@ -90,6 +90,7 @@
     border-radius: var(--r-l);
     background: var(--sheet);
     box-shadow: inset 0 0 0 1.5px var(--ink);
+      box-shadow: inset 0 0 0 1px var(--rule), var(--sheen), var(--shadow-2);
   }
   .from {
     display: flex;
