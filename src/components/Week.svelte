@@ -138,7 +138,8 @@
   }
   .heads {
     position: sticky;
-    top: var(--safe-t);
+    top: var(--top-bar);
+    transition: top 0.3s cubic-bezier(0.32, 0.72, 0, 1);
     z-index: 6;
     background: var(--paper);
     padding: 0.4rem 0 0.5rem;

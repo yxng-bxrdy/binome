@@ -246,7 +246,8 @@
 
   .heads {
     position: sticky;
-    top: var(--safe-t);
+    top: var(--top-bar);
+    transition: top 0.3s cubic-bezier(0.32, 0.72, 0, 1);
     z-index: 6;
     display: grid;
     grid-template-columns: 38px 1fr 1fr;

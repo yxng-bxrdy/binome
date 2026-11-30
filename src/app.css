@@ -28,6 +28,8 @@
   --r-l: 26px;
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
+  /* height of the blurred bar at the top on phones: sticky titles sit just under it */
+  --top-bar: var(--safe-t);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   color-scheme: light;
@@ -414,5 +416,12 @@ body::before {
   * {
     scrollbar-width: thin;
     scrollbar-color: color-mix(in srgb, var(--ink) 20%, transparent) transparent;
+  }
+}
+
+/* phones: once scrolled, the blurred top bar grows; sticky titles move down under it */
+@media (max-width: 899px) {
+  :root:has(.safe-top.scrolled) {
+    --top-bar: calc(var(--safe-t) + 44px);
   }
 }
