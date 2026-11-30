@@ -2,6 +2,7 @@
   // Bottom sheet on phones, side panel on large screens.
   import { fade, fly } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
+  import { ios } from '../lib/motion.ts';
   import type { Snippet } from 'svelte';
 
   let { open, onclose, title, children }: { open: boolean; onclose: () => void; title: string; children: Snippet } = $props();
@@ -25,13 +26,16 @@
 
   // drag the handle down to close
   let dragY = $state(0);
-  let startY = 0;
+  let startY = $state(0);
   const down = (e: PointerEvent) => {
     startY = e.clientY;
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
   };
   const move = (e: PointerEvent) => {
-    if (startY) dragY = Math.max(0, e.clientY - startY);
+    if (!startY) return;
+    const d = e.clientY - startY;
+    // follows the finger downwards, resists upwards like on iOS
+    dragY = d >= 0 ? d : -Math.sqrt(-d) * 2;
   };
   const up = () => {
     if (dragY > 90) onclose();
@@ -41,7 +45,7 @@
 </script>
 
 {#if open}
-  <div class="backdrop" transition:fade={{ duration: 180 }} onclick={onclose} aria-hidden="true"></div>
+  <div class="backdrop" in:fade={{ duration: 260 }} out:fade={{ duration: 200 }} onclick={onclose} aria-hidden="true"></div>
   <div
     class="panel"
     role="dialog"
@@ -50,7 +54,9 @@
     tabindex="-1"
     bind:this={panel}
     style:transform={dragY ? `translateY(${dragY}px)` : undefined}
-    transition:fly={wide ? { x: 420, duration: 300, easing: cubicOut, opacity: 1 } : { y: 600, duration: 320, easing: cubicOut, opacity: 1 }}
+    style:transition={startY ? 'none' : undefined}
+    in:fly={wide ? { x: 460, duration: 480, easing: ios, opacity: 1 } : { y: 700, duration: 520, easing: ios, opacity: 1 }}
+    out:fly={wide ? { x: 460, duration: 280, easing: cubicOut, opacity: 1 } : { y: 700, duration: 300, easing: cubicOut, opacity: 1 }}
   >
     <div class="handle" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} aria-hidden="true"><span></span></div>
     <header>
@@ -69,7 +75,9 @@
   .backdrop {
     position: fixed;
     inset: 0;
-    background: rgb(20 22 40 / 0.36);
+    background: rgb(12 14 28 / 0.32);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
     z-index: 40;
   }
   .panel {
@@ -85,7 +93,7 @@
     border-radius: var(--r-l) var(--r-l) 0 0;
     box-shadow: 0 -1px 0 var(--rule), 0 -18px 50px rgb(20 22 40 / 0.18);
     outline: none;
-    transition: transform 0.05s linear;
+    transition: transform 0.35s cubic-bezier(0.32, 0.72, 0, 1);
   }
   .handle {
     display: grid;

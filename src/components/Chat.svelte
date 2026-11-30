@@ -36,11 +36,16 @@
   async function send(value = text) {
     if (!value.trim() || sending) return;
     sending = true;
-    const ok = await store.sendMessage(value, { replyTo: context?.replyTo ?? null, taskId: context?.taskId ?? ctxLine?.task_id ?? null });
+    // the field empties at once; the text comes back only if sending fails
+    const about = { replyTo: context?.replyTo ?? null, taskId: context?.taskId ?? ctxLine?.task_id ?? null };
+    const keep = { text: value === text ? text : '', context };
+    if (value === text) text = '';
+    context = null;
+    const ok = await store.sendMessage(value, about);
     sending = false;
-    if (ok) {
-      text = '';
-      context = null;
+    if (!ok) {
+      text = keep.text;
+      context = keep.context;
     }
   }
   function key(e: KeyboardEvent) {

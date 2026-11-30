@@ -24,7 +24,7 @@ class Store {
     reports: [],
     messages: [],
   });
-  toast = $state<{ text: string; id: number } | null>(null);
+  toast = $state<{ text: string; id: number; kind: 'ok' | 'error' } | null>(null);
   now = $state(Date.now());
 
   world: World = $derived({
@@ -67,12 +67,12 @@ class Store {
     console.error(e);
     this.error = e instanceof Error ? e.message : String(e);
     if (this.phase === 'loading') this.phase = 'error';
-    else this.say("Ça n'a pas été enregistré. Vérifie ta connexion et réessaie.");
+    else this.say("Ça n'a pas été enregistré. Vérifie ta connexion et réessaie.", 'error');
   }
 
-  say(text: string) {
+  say(text: string, kind: 'ok' | 'error' = 'ok') {
     const id = Date.now();
-    this.toast = { text, id };
+    this.toast = { text, id, kind };
     setTimeout(() => {
       if (this.toast?.id === id) this.toast = null;
     }, 3800);
@@ -371,11 +371,14 @@ class Store {
       id: uid(), author: this.me, text: clean, reply_to: about.replyTo ?? null, task_id: about.taskId ?? null,
       read_at: null, created_at: new Date().toISOString(),
     };
+    // shown at once; taken back if the server refuses it
+    this.data.messages = [...this.data.messages, m];
     try {
       await backend.upsert('messages', m);
-      await backend.notifyMessage(m.id);
+      backend.notifyMessage(m.id);
       return true;
     } catch (e) {
+      this.data.messages = this.data.messages.filter((x) => x.id !== m.id);
       this.fail(e);
       return false;
     }

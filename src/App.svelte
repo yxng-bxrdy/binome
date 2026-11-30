@@ -294,6 +294,7 @@
   </Sheet>
 {/if}
 
+<div class="safe-top" aria-hidden="true"></div>
 <UpdateBanner />
 
 {#if calling}
@@ -306,7 +307,14 @@
 
 {#if store.toast}
   {#key store.toast.id}
-    <div class="toast" role="status">{store.toast.text}</div>
+    <div class="toast {store.toast.kind}" role="status">
+      {#if store.toast.kind === 'ok'}
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path class="check" d="M7.5 12.5l3 3 6-6.5" /></svg>
+      {:else}
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 7v6M12 16.5v.5" /></svg>
+      {/if}
+      <span>{store.toast.text}</span>
+    </div>
   {/key}
 {/if}
 
@@ -543,15 +551,33 @@
     display: grid;
     justify-items: end;
     gap: 0.5rem;
-    animation: rise 0.22s var(--ease);
+  }
+  .fabmenu > * {
+    animation: rise 0.34s cubic-bezier(0.34, 1.36, 0.64, 1) both;
+    transform-origin: bottom right;
+  }
+  .fabmenu > :nth-child(1) {
+    animation-delay: 0.04s;
   }
   @keyframes rise {
     from {
       opacity: 0;
-      transform: translateY(10px);
+      transform: translateY(12px) scale(0.9);
     }
   }
 
+  .safe-top {
+    position: fixed;
+    z-index: 35;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--safe-t);
+    background: color-mix(in srgb, var(--paper) 82%, transparent);
+    backdrop-filter: blur(18px) saturate(1.4);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    pointer-events: none;
+  }
   .toast {
     position: fixed;
     z-index: 60;
@@ -564,13 +590,44 @@
     background: var(--ink);
     color: var(--paper);
     font-weight: 500;
-    text-align: center;
-    animation: toast 0.3s var(--ease);
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    text-align: left;
+    box-shadow: 0 12px 36px rgb(12 14 28 / 0.25);
+    animation: toast 0.5s cubic-bezier(0.34, 1.36, 0.64, 1);
+  }
+  .toast.error {
+    background: var(--bad);
+    color: #fff;
+  }
+  .toast .ic {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .toast.ok .ic circle {
+    stroke: var(--l5);
+  }
+  .toast .check {
+    stroke-dasharray: 16;
+    stroke-dashoffset: 16;
+    animation: draw 0.35s 0.2s var(--ease) forwards;
+  }
+  @keyframes draw {
+    to {
+      stroke-dashoffset: 0;
+    }
   }
   @keyframes toast {
     from {
       opacity: 0;
-      transform: translate(-50%, -12px);
+      transform: translate(-50%, -18px) scale(0.92);
     }
   }
 

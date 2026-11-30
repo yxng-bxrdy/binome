@@ -7,6 +7,7 @@
   import type { Slug, Task } from '../lib/types.ts';
   import Signal from './Signal.svelte';
   import { fly } from 'svelte/transition';
+  import { onMount } from 'svelte';
   import { cubicOut } from 'svelte/easing';
 
   let {
@@ -51,6 +52,34 @@
     days.map((d) => store.data.tasks.filter((t) => t.status === 'booked' && t.slot_start && ymd(Date.parse(t.slot_start)) === d).length),
   );
   const nowY = $derived(day === today ? y(store.now) : -1);
+
+  // where the "Libres tous les deux" label goes: at the top of the band, at the bottom if a
+  // booked call covers the top, or nowhere if the band is too small for both
+  const LABEL = 30;
+  const eventBoxes = $derived(
+    busy.flatMap((list, lane) => list.filter((b) => b.source === 'evenement').map((b) => ({ lane, top: y(b.start), bottom: y(b.start) + Math.max(h(b.start, b.end), 26) + 4 }))),
+  );
+  type Place = 'top' | 'bottom' | 'left' | 'right';
+  function labelPlace(g: { start: number; end: number }): Place | null {
+    const top = y(g.start);
+    const bottom = top + h(g.start, g.end);
+    const hits = (a: number, b: number, lane?: number) => eventBoxes.some((e) => (lane === undefined || e.lane === lane) && e.top < b && e.bottom > a);
+    if (bottom - top < 22) return null;
+    if (!hits(top, top + LABEL)) return 'top';
+    if (bottom - top >= LABEL * 2 && !hits(bottom - LABEL, bottom)) return 'bottom';
+    // a call covers one column: put a shorter label in the other one
+    if (!hits(top, top + LABEL, 1)) return 'right';
+    if (!hits(top, top + LABEL, 0)) return 'left';
+    return null;
+  }
+
+  // on opening today, scroll so the current time sits in the upper third of the screen
+  let timeline = $state<HTMLElement>();
+  onMount(() => {
+    if (day !== today || !timeline) return;
+    const target = timeline.getBoundingClientRect().top + scrollY + y(store.now) - innerHeight / 3;
+    if (target > 0) requestAnimationFrame(() => scrollTo({ top: target, behavior: 'smooth' }));
+  });
 
   const open = (id?: string) => {
     const t = id && store.data.tasks.find((x) => x.id === id);
@@ -97,7 +126,7 @@
   {/if}
 
   {#key day}
-  <div class="timeline" in:fly={{ x: dir * 24, duration: 240, easing: cubicOut, opacity: 0 }} role="region" aria-label="Journée" style="height: {(TO - FROM) * PX}px" ontouchstart={touchstart} ontouchend={touchend}>
+  <div class="timeline" bind:this={timeline} in:fly={{ x: dir * 24, duration: 240, easing: cubicOut, opacity: 0 }} role="region" aria-label="Journée" style="height: {(TO - FROM) * PX}px" ontouchstart={touchstart} ontouchend={touchend}>
     <div class="gutter" aria-hidden="true">
       {#each hours as hr}
         <span class="hr tabular" style="top: {(hr - FROM) * PX}px">{hr}h</span>
@@ -109,9 +138,10 @@
       {/each}
 
       {#each together as g}
+        {@const place = labelPlace(g)}
         <div class="both" style="top: {y(g.start)}px; height: {h(g.start, g.end)}px">
-          {#if h(g.start, g.end) >= 22}
-            <span>Libres tous les deux, {duration(Math.round((g.end - g.start) / 60_000))}</span>
+          {#if place}
+            <span class={place}>{place === 'left' || place === 'right' ? 'Libres' : 'Libres tous les deux'}, {duration(Math.round((g.end - g.start) / 60_000))}</span>
           {/if}
         </div>
       {/each}
@@ -216,7 +246,7 @@
 
   .heads {
     position: sticky;
-    top: 0;
+    top: var(--safe-t);
     z-index: 6;
     display: grid;
     grid-template-columns: 38px 1fr 1fr;
@@ -295,6 +325,16 @@
     padding: 1px 7px;
     border-radius: 999px;
     color: #1f2440;
+  }
+  .both span.bottom {
+    top: auto;
+    bottom: 4px;
+  }
+  .both span.left {
+    left: 25%;
+  }
+  .both span.right {
+    left: 75%;
   }
 
   .block {

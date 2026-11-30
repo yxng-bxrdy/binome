@@ -2,6 +2,7 @@
   // Full-screen page shown on arrival while requests wait for an answer.
   import { fade, fly } from 'svelte/transition';
   import { store } from '../lib/store.svelte.ts';
+  import { ios } from '../lib/motion.ts';
   import RequestCard from './RequestCard.svelte';
 
   let { onlater }: { onlater: () => void } = $props();
@@ -15,8 +16,8 @@
       <p>{store.other ? store.name(store.other) : "L'autre"} a choisi un moment pour toi. Accepte-le, ou refuse en disant pourquoi.</p>
     </header>
     <div class="list">
-      {#each items as t (t.id)}
-        <div transition:fly={{ y: 16, duration: 220 }}>
+      {#each items as t, i (t.id)}
+        <div in:fly={{ y: 24, duration: 520, delay: 80 + i * 70, easing: ios }} out:fly={{ y: -12, duration: 200 }}>
           <RequestCard task={t} />
         </div>
       {/each}

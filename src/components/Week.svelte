@@ -138,7 +138,7 @@
   }
   .heads {
     position: sticky;
-    top: 0;
+    top: var(--safe-t);
     z-index: 6;
     background: var(--paper);
     padding: 0.4rem 0 0.5rem;

@@ -307,6 +307,23 @@ details[open]::details-content {
   animation: pop 0.35s var(--ease) both;
 }
 
+/* pressing gives a small, quick give, like iOS */
+.row,
+.reco,
+.item,
+.person,
+.choices button,
+.quick button {
+  transition: transform 0.18s var(--ease), background 0.15s, box-shadow 0.15s;
+}
+.row:active,
+.reco:active,
+.item:active,
+.choices button:active,
+.quick button:active {
+  transform: scale(0.97);
+}
+
 /* rows lift a little under the mouse on a computer */
 @media (hover: hover) {
   .row,
