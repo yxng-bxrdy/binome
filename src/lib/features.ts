@@ -1,7 +1,7 @@
 // What the app can do, shown on the "Fonctions" page, grouped in menus that open.
 // Every feature says where it is (`where`), and `go` opens that place.
 
-export type Go = 'semaine' | 'placer' | 'fil' | 'reglages' | 'nouveau' | 'occupe' | 'signaler';
+export type Go = 'semaine' | 'placer' | 'fil' | 'reglages' | 'nouveau' | 'occupe' | 'signaler' | 'guide';
 
 export interface Feature {
   title: string;
@@ -18,7 +18,7 @@ export interface FeatureGroup {
   items: Feature[];
 }
 
-export const FEATURES_VERSION = '2026-11-30b';
+export const FEATURES_VERSION = '2026-11-30c';
 
 export const FEATURES: FeatureGroup[] = [
   {
@@ -130,6 +130,13 @@ export const FEATURES: FeatureGroup[] = [
         text: 'Le guide d’appel avec ton prénom et le nom de l’organisme, une case par réponse.',
         where: 'Dans un appel, « Appeler maintenant » ou « Ouvrir l’écran d’appel ».',
         go: 'placer',
+      },
+      {
+        title: 'Lire le guide d’appel',
+        text: 'Le guide en entier, pour le relire avant d’appeler, sans lancer d’appel.',
+        where: 'Onglet À placer, bouton « Lire le guide d’appel » sous le test.',
+        go: 'guide',
+        added: '2026-11-30',
       },
       {
         title: 'Le test oui ou non',

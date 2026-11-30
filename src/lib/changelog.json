@@ -1,6 +1,15 @@
 [
   {
     "date": "2026-11-30",
+    "title": "Appels empilés, haut flou, guide d'appel",
+    "details": [
+      "Plusieurs appels proches ne se chevauchent plus : chacun se place juste sous le précédent, avec sa vraie heure écrite dessus.",
+      "Le haut de l'écran sur iPhone est maintenant vraiment flou et assez opaque pour qu'on ne lise plus ce qui passe dessous.",
+      "« Lire le guide d'appel » dans l'onglet À placer : le guide en entier, sans lancer d'appel."
+    ]
+  },
+  {
+    "date": "2026-11-30",
     "title": "En défilant sur iPhone, le haut de l'écran est flou et les titres des jours restent bien visibles juste en dessous.",
     "details": []
   },

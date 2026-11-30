@@ -7,6 +7,7 @@
   import type { Slug, Task } from '../lib/types.ts';
   import Signal from './Signal.svelte';
   import { fly } from 'svelte/transition';
+  import { stack } from '../lib/stack.ts';
   import { onMount } from 'svelte';
   import { cubicOut } from 'svelte/easing';
 
@@ -56,8 +57,16 @@
   // where the "Libres tous les deux" label goes: at the top of the band, at the bottom if a
   // booked call covers the top, or nowhere if the band is too small for both
   const LABEL = 30;
+  // calls drawn at least 28 px tall and never on top of each other (pushed just below)
+  const placed = $derived(
+    busy.map((list) => {
+      const idx = list.map((b, i) => (b.source === 'evenement' ? i : -1)).filter((i) => i >= 0);
+      const r = stack(idx.map((i) => ({ top: y(list[i].start), height: h(list[i].start, list[i].end), lanes: [0] })), 28, 3);
+      return new Map(idx.map((i, k) => [i, r[k]]));
+    }),
+  );
   const eventBoxes = $derived(
-    busy.flatMap((list, lane) => list.filter((b) => b.source === 'evenement').map((b) => ({ lane, top: y(b.start), bottom: y(b.start) + Math.max(h(b.start, b.end), 26) + 4 }))),
+    busy.flatMap((list, lane) => [...placed[lane].values()].map((v) => ({ lane, top: v.top, bottom: v.top + v.height + 4 }))),
   );
   type Place = 'top' | 'bottom' | 'left' | 'right';
   function labelPlace(g: { start: number; end: number }): Place | null {
@@ -148,10 +157,11 @@
 
       {#each lanes as p, li (p)}
         <div class="lane" style="left: {li === 0 ? '0' : '50%'}">
-          {#each busy[li] as b}
+          {#each busy[li] as b, bi}
             {#if b.source === 'evenement'}
               {@const t = store.data.tasks.find((x) => x.id === b.taskId)}
-              <button class="event {p}" class:waiting={t?.status === 'requested'} style:--c={t?.level ? `var(--l${t.level})` : 'var(--muted)'} class:compact={h(b.start, b.end) < 34} style="top: {y(b.start)}px; min-height: {Math.max(h(b.start, b.end), 26)}px" onclick={() => open(b.taskId)}>
+              {@const v = placed[li].get(bi)!}
+              <button class="event {p}" class:waiting={t?.status === 'requested'} style:--c={t?.level ? `var(--l${t.level})` : 'var(--muted)'} class:compact={h(b.start, b.end) < 34} style="top: {v.top}px; height: {v.height}px" onclick={() => open(b.taskId)}>
                 <span class="emeta tabular">{hour(b.start)}{#if t?.status === 'requested'}, en attente{/if}{#if t?.level}<Signal level={t.level as 1 | 2 | 3 | 4 | 5} word={false} size="s" />{/if}</span>
                 <span class="etitle">{b.label}</span>
               </button>

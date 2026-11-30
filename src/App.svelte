@@ -13,6 +13,7 @@
   import UpdateBanner from './components/UpdateBanner.svelte';
   import UpdateProgress from './components/UpdateProgress.svelte';
   import ReportSheet from './components/ReportSheet.svelte';
+  import GuideView from './components/GuideView.svelte';
   import { version } from './lib/version.svelte.ts';
   import { FEATURES_VERSION, type Go } from './lib/features.ts';
   import Feed from './components/Feed.svelte';
@@ -101,6 +102,7 @@
   const TITLES: Record<string, string> = { placer: 'À placer', fil: 'Fil', fonctions: 'Fonctions', reglages: 'Réglages' };
   const compactTitle = $derived.by(() => (tab === 'semaine' ? weekLabel : TITLES[tab]));
   let reporting = $state(false);
+  let guideOpen = $state(false);
 
   // "Fonctions" page: a dot on the tab when features were added since the last visit
   const featuresSeenAtLoad = localStorage.getItem('binome-features') ?? '';
@@ -115,6 +117,7 @@
     if (g === 'nouveau') return void (creating = true);
     if (g === 'occupe') return void (busyDay = ymd(Date.now()));
     if (g === 'signaler') return void (reporting = true);
+    if (g === 'guide') return void (guideOpen = true);
     go(g);
   }
 
@@ -253,10 +256,10 @@
           <DayView {monday} bind:day={selected} recos={highlight} ontask={openTask} onweek={moveWeek} />
         {/if}
         <aside class="side">
-          <Pending ontask={openTask} onnew={() => (creating = true)} />
+          <Pending ontask={openTask} onnew={() => (creating = true)} onguide={() => (guideOpen = true)} />
         </aside>
       {:else if tab === 'placer'}
-        <Pending ontask={openTask} onnew={() => (creating = true)} />
+        <Pending ontask={openTask} onnew={() => (creating = true)} onguide={() => (guideOpen = true)} />
       {:else if tab === 'fil' && wide}
         <!-- large screen: the conversation and the activity side by side -->
         <div class="filgrid">
@@ -321,6 +324,10 @@
 
   <Sheet open={creating} onclose={() => (creating = false)} title="Nouvel événement">
     <NewTask oncreated={(t) => ((creating = false), setTimeout(() => openTask(t), 250))} />
+  </Sheet>
+
+  <Sheet open={guideOpen} onclose={() => (guideOpen = false)} title="Guide d'appel">
+    <GuideView />
   </Sheet>
 
   <Sheet open={reporting} onclose={() => (reporting = false)} title="Signaler un problème">
@@ -644,9 +651,12 @@
     align-items: flex-end;
     justify-content: center;
     transition: height 0.3s cubic-bezier(0.32, 0.72, 0, 1), box-shadow 0.3s;
-    background: color-mix(in srgb, var(--paper) 82%, transparent);
-    backdrop-filter: blur(18px) saturate(1.4);
-    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    /* frosted glass: strong blur, and enough colour that nothing stays readable behind it,
+       even where the blur is not drawn */
+    background: linear-gradient(180deg, color-mix(in srgb, var(--paper) 94%, transparent), color-mix(in srgb, var(--paper) 86%, transparent));
+    -webkit-backdrop-filter: blur(24px) saturate(1.8);
+    backdrop-filter: blur(24px) saturate(1.8);
+    transform: translateZ(0); /* its own layer: Safari then draws the blur reliably */
     pointer-events: none;
   }
   .safe-top span {

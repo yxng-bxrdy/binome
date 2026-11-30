@@ -4,6 +4,7 @@
   import { addDays, at, busyFor, freeGaps, minutesOf, parityOf, vacationOn, ymd, type Rating } from '../lib/engine.ts';
   import { store } from '../lib/store.svelte.ts';
   import { dayLetter, hour, longDate } from '../lib/format.ts';
+  import { stack } from '../lib/stack.ts';
   import type { Slug, Task } from '../lib/types.ts';
 
   let {
@@ -37,11 +38,21 @@
       const dayStart = at(day, 0);
       const events = store.data.tasks
         .filter((t) => (t.status === 'booked' || t.status === 'requested') && t.slot_start && Date.parse(t.slot_start) >= dayStart && Date.parse(t.slot_start) < dayStart + 86_400_000)
-        .map((t) => ({ t, s: Date.parse(t.slot_start!), e: Date.parse(t.slot_start!) + t.duration_min * 60_000 }));
+        .map((t) => ({ t, s: Date.parse(t.slot_start!), e: Date.parse(t.slot_start!) + t.duration_min * 60_000 }))
+        ;
+      // never two calls on top of each other: push close ones down (36 px minimum on a 644 px column)
+      const placed = stack(
+        events.map((ev) => {
+          const who = ev.t.slot_member ?? ev.t.assignee;
+          return { top: top(ev.s), height: height(ev.s, ev.e), lanes: who === 'both' ? [0, 1] : [who === people[0] ? 0 : 1] };
+        }),
+        (36 / (14 * 46)) * 100,
+        0.35,
+      ).map((p, i) => ({ ...events[i], vtop: p.top, vh: p.height }));
       const marks = recos.map((r, i) => ({ r, i })).filter(({ r }) => ymd(r.start) === day);
       const weekend = new Date(dayStart).getDay() % 6 === 0;
       const shared = showShared && !weekend ? freeGaps(store.world, people, day, 8 * 60, 19 * 60, 45) : [];
-      return { day, vacation, ink, events, marks, shared, weekend };
+      return { day, vacation, ink, events: placed, marks, shared, weekend };
     }),
   );
 
@@ -107,7 +118,7 @@
             class:lane1={who === people[0]}
             style:--c={ev.t.level ? `var(--l${ev.t.level})` : 'var(--muted)'}
             class:waiting={ev.t.status === 'requested'}
-            style="top: {top(ev.s)}%; height: max(36px, {height(ev.s, ev.e)}%)"
+            style="top: {ev.vtop}%; height: {ev.vh}%"
             onclick={(e) => (e.stopPropagation(), ontask(ev.t))}
             aria-label="{ev.t.title}, {hour(ev.s)}"
           >

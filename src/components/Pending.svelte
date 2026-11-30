@@ -7,7 +7,7 @@
   import Signal from './Signal.svelte';
   import Results from './Results.svelte';
 
-  let { ontask, onnew }: { ontask: (t: Task) => void; onnew: () => void } = $props();
+  let { ontask, onnew, onguide }: { ontask: (t: Task) => void; onnew: () => void; onguide?: () => void } = $props();
 
   // "mine": given to me (or to both of us), or booked / asked for me. "Le premier libre" is not anyone's yet.
   const visible = (t: Task) => t.assignee === store.me || t.assignee === 'both' || t.slot_member === store.me || t.slot_member === 'both';
@@ -43,6 +43,9 @@
 <section class="pending">
   <aside class="stats">
   <Results />
+  {#if onguide && store.data.settings.call_guide}
+    <button class="btn btn-line guidebtn" onclick={onguide}>Lire le guide d'appel</button>
+  {/if}
 
   <div class="share" aria-label="Appels cette semaine : {store.name('raphael')} {share.raphael}, {store.name('noan')} {share.noan}">
     <p>Appels de la semaine, faits ou prévus</p>
@@ -131,6 +134,11 @@
 </div>
 
 <style>
+  .guidebtn {
+    justify-self: start;
+    min-height: 40px;
+    font-size: 0.92rem;
+  }
   .pwrap {
     container-type: inline-size;
   }
