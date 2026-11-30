@@ -7,6 +7,7 @@
   import type { Slug, Task } from '../lib/types.ts';
   import RequestCard from './RequestCard.svelte';
   import TimeShift from './TimeShift.svelte';
+  import { slide } from 'svelte/transition';
   import Signal from './Signal.svelte';
 
   let {
@@ -144,7 +145,7 @@
           </button>
           {#if open === i}
             {@const cur = adjusted ?? r}
-            <div class="why">
+            <div class="why" transition:slide={{ duration: 220 }}>
               <p class="score tabular">Note : <b>{cur.score}</b> sur 100</p>
               <ul>
                 {#each cur.reasons.slice(0, 4) as reason}

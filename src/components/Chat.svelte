@@ -2,6 +2,9 @@
   // Messages between the two. A message can answer a line of the feed (a refusal, a request…)
   // or be about a call; it then shows what it answers. Text only, nothing is turned into HTML.
   import { tick } from 'svelte';
+  import { fly } from 'svelte/transition';
+  import { cubicOut } from 'svelte/easing';
+  const openedAt = Date.now() - 2000; // only messages arriving now are animated
   import { store } from '../lib/store.svelte.ts';
   import { dayName, hour } from '../lib/format.ts';
   import { feedText, quickReplies } from '../lib/feed.ts';
@@ -75,7 +78,7 @@
       {@const line = lineOf(m.reply_to)}
       {@const task = taskOf(m.task_id)}
       {#if newDay(m, i)}<p class="day">{day(m.created_at)}</p>{/if}
-      <div class="msg" class:mine={m.author === me}>
+      <div class="msg" class:mine={m.author === me} in:fly={{ x: m.author === me ? 16 : -16, y: 6, duration: Date.parse(m.created_at) > openedAt ? 260 : 0, easing: cubicOut }}>
         <button class="bubble" onclick={() => (m.author === me ? (pickedDelete = pickedDelete === m.id ? null : m.id) : null)}>
           {#if line}<span class="quote">{fText(line)}</span>{/if}
           {#if task && !line}<span class="quote">À propos de : {task.title}</span>{/if}

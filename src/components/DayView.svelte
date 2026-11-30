@@ -6,6 +6,8 @@
   import { dayLetter, duration, hour } from '../lib/format.ts';
   import type { Slug, Task } from '../lib/types.ts';
   import Signal from './Signal.svelte';
+  import { fly } from 'svelte/transition';
+  import { cubicOut } from 'svelte/easing';
 
   let {
     monday,
@@ -28,6 +30,13 @@
   const y = (ms: number) => (minutesOf(ms) / 60 - FROM) * PX;
   const h = (s: number, e: number) => ((e - s) / 3_600_000) * PX;
 
+  // which way the day changed, so the new day slides in from that side
+  let dir = $state(1);
+  let lastDay = '';
+  $effect.pre(() => {
+    if (lastDay) dir = day > lastDay ? 1 : -1;
+    lastDay = day;
+  });
   const days = $derived(Array.from({ length: 7 }, (_, i) => addDays(monday, i)));
   const today = $derived(ymd(store.now));
   const lanes = $derived<Slug[]>(store.me === 'noan' ? ['noan', 'raphael'] : ['raphael', 'noan']);
@@ -87,7 +96,8 @@
     <p class="vac">{vacation} : pas de cours ce jour-là.</p>
   {/if}
 
-  <div class="timeline" role="region" aria-label="Journée" style="height: {(TO - FROM) * PX}px" ontouchstart={touchstart} ontouchend={touchend}>
+  {#key day}
+  <div class="timeline" in:fly={{ x: dir * 24, duration: 240, easing: cubicOut, opacity: 0 }} role="region" aria-label="Journée" style="height: {(TO - FROM) * PX}px" ontouchstart={touchstart} ontouchend={touchend}>
     <div class="gutter" aria-hidden="true">
       {#each hours as hr}
         <span class="hr tabular" style="top: {(hr - FROM) * PX}px">{hr}h</span>
@@ -144,6 +154,8 @@
       {/if}
     </div>
   </div>
+  {/key}
+
 </div>
 
 <style>

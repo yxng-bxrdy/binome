@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-11-30",
+    "title": "Petites animations",
+    "details": [
+      "Changer d'onglet fait un fondu, et le repère de l'onglet glisse vers celui choisi.",
+      "Sur iPhone, le jour suivant arrive du côté où tu as glissé.",
+      "Les menus s'ouvrent en douceur, les barres de progression se remplissent, les barres de note montent l'une après l'autre.",
+      "Les nouveaux messages arrivent de leur côté, et les pastilles de nouveauté apparaissent avec un petit rebond.",
+      "Si ton téléphone est réglé sur « Réduire les animations », tout reste immobile."
+    ]
+  },
+  {
+    "date": "2026-11-30",
     "title": "Une interface plus belle sur ordinateur",
     "details": [
       "Messages : la discussion dans une carte, et « Ce qui s'est passé » juste à côté, sans changer d'onglet.",

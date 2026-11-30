@@ -10,7 +10,7 @@
 <span class="signal {size}" class:pill={word} style="--c: var(--l{level})" aria-label="Placement : {LEVEL_WORDS[level].toLowerCase()}">
   <span class="bars" aria-hidden="true">
     {#each [1, 2, 3, 4, 5] as i}
-      <i class:on={i <= level} style="height: {30 + i * 14}%"></i>
+      <i class:on={i <= level} style="height: {30 + i * 14}%; --d: {i * 45}ms"></i>
     {/each}
   </span>
   {#if word}<span class="word">{LEVEL_WORDS[level]}</span>{/if}
@@ -45,7 +45,14 @@
   }
   .s i { width: 3px; }
   .l i { width: 5px; border-radius: 1.5px; }
-  i.on { background: var(--c); }
+  i.on {
+    background: var(--c);
+    transform-origin: bottom;
+    animation: rise 0.4s var(--ease) var(--d) both;
+  }
+  @keyframes rise {
+    from { transform: scaleY(0.15); opacity: 0.3; }
+  }
   .word {
     font-size: 0.875em;
     font-weight: 700;

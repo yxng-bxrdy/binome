@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { flushSync } from 'svelte';
   import { addDays, mondayOf, ymd, type Rating } from './lib/engine.ts';
   import { store } from './lib/store.svelte.ts';
   import { longDate, monthName, monthShort } from './lib/format.ts';
@@ -128,9 +129,15 @@
     highlight = [];
   }
   function go(t: Tab) {
-    tab = t;
-    menu = false;
-    scrollTo({ top: 0 });
+    const run = () => {
+      tab = t;
+      menu = false;
+      scrollTo({ top: 0 });
+    };
+    // the page fades into the next one and the tab highlight glides (when the device allows it)
+    const vt = (document as Document & { startViewTransition?: (cb: () => void) => unknown }).startViewTransition;
+    if (vt && t !== tab && !matchMedia('(prefers-reduced-motion: reduce)').matches) vt.call(document, () => flushSync(run));
+    else run();
   }
 </script>
 
@@ -358,6 +365,24 @@
     font-size: 0.72rem;
     color: var(--muted);
     border-radius: var(--r-s);
+  }
+  .rail button {
+    isolation: isolate;
+  }
+  .rail button[aria-current='page']::before {
+    content: '';
+    position: absolute;
+    inset: 1px 14%;
+    z-index: -1;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--ink) 9%, transparent);
+    view-transition-name: tab-pill;
+  }
+  .rail button svg {
+    transition: transform 0.25s var(--ease);
+  }
+  .rail button[aria-current='page'] svg {
+    transform: translateY(-1px) scale(1.06);
   }
   .rail button[aria-current='page'] {
     color: var(--ink);
