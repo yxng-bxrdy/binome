@@ -211,6 +211,21 @@
         </aside>
       {:else if tab === 'placer'}
         <Pending ontask={openTask} onnew={() => (creating = true)} />
+      {:else if tab === 'fil' && wide}
+        <!-- large screen: the conversation and the activity side by side -->
+        <div class="filgrid">
+          <section class="chatcard" aria-label="Messages">
+            <header class="cardhead">
+              <span class="who"><i class="dot {store.other}"></i>{store.other ? store.name(store.other) : ''}</span>
+              <span class="sub">Messages{#if store.unreadMessages}, {store.unreadMessages} non lu{store.unreadMessages > 1 ? 's' : ''}{/if}</span>
+            </header>
+            <Chat bind:context={chatContext} ontask={openTask} fill />
+          </section>
+          <aside class="activity">
+            <h2>Ce qui s'est passé</h2>
+            <Feed ontask={openTask} onreply={(a) => openChat({ replyTo: a.id })} />
+          </aside>
+        </div>
       {:else if tab === 'fil'}
         <div class="choices filtabs" role="group" aria-label="Afficher">
           <button aria-pressed={filView === 'messages'} onclick={() => (filView = 'messages')}>
@@ -573,11 +588,67 @@
       max-width: none;
       padding: 1.5rem 2rem 3rem;
     }
+    /* pages other than the week: centred in the space next to the rail */
     .main.placer,
     .main.fil,
-    .main.fonctions,
     .main.reglages {
-      max-width: 820px;
+      max-width: calc(1180px + 104px + 6rem);
+      padding: 2rem 3rem 3rem;
+      margin: 0 auto;
+      padding-left: calc(104px + 3rem);
+    }
+    .main.fonctions {
+      max-width: calc(780px + 104px + 6rem);
+      margin: 0 auto;
+      padding: 1rem 3rem 3rem calc(104px + 3rem);
+    }
+    .filgrid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 380px;
+      gap: 2rem;
+      height: calc(100dvh - 4rem);
+    }
+    .chatcard {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      min-height: 0;
+      padding: 0 1.25rem 1rem;
+      border-radius: var(--r-l);
+      background: var(--sheet);
+      box-shadow: inset 0 0 0 1px var(--rule);
+    }
+    .cardhead {
+      display: flex;
+      align-items: baseline;
+      gap: 0.75rem;
+      padding: 1rem 0 0.75rem;
+      border-bottom: 1px solid var(--rule);
+    }
+    .cardhead .who {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 1.35rem;
+    }
+    .cardhead .sub {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .activity {
+      min-height: 0;
+      overflow-y: auto;
+      padding-right: 0.25rem;
+    }
+    .activity h2 {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      font-size: 1.35rem;
+      padding: 1rem 0 0.75rem;
+      background: var(--paper);
+      border-bottom: 1.5px solid var(--ink);
     }
     .main.semaine {
       display: grid;

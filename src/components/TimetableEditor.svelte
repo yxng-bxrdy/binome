@@ -275,6 +275,17 @@
     gap: 0.75rem;
     min-width: 0;
   }
+  /* the settings page is the container: three days per row on a large screen */
+  @container (min-width: 880px) {
+    .tt {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      column-gap: 1.25rem;
+      align-items: start;
+    }
+    .tt > :not(.day) {
+      grid-column: 1 / -1;
+    }
+  }
   .intro {
     color: var(--ink-2);
   }

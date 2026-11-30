@@ -39,7 +39,9 @@
   const shareMax = $derived(Math.max(1, share.raphael, share.noan));
 </script>
 
+<div class="pwrap">
 <section class="pending">
+  <aside class="stats">
   <Results />
 
   <div class="share" aria-label="Appels cette semaine : {store.name('raphael')} {share.raphael}, {store.name('noan')} {share.noan}">
@@ -62,6 +64,9 @@
     <p><strong class="tabular">{doneThisWeek}</strong> appel{doneThisWeek > 1 ? 's' : ''} sur {goal} cette semaine</p>
   </div>
 
+  </aside>
+
+  <div class="lists">
   <div class="bar">
     <h2>À placer <span class="count tabular">{pending.length}</span></h2>
     <button class="filter" aria-pressed={onlyMine} onclick={() => (onlyMine = !onlyMine)}>
@@ -121,9 +126,37 @@
       {/each}
     </ul>
   {/if}
+  </div>
 </section>
+</div>
 
 <style>
+  .pwrap {
+    container-type: inline-size;
+  }
+  .stats,
+  .lists {
+    display: grid;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  @container (min-width: 820px) {
+    .pending {
+      grid-template-columns: minmax(0, 1fr) 360px;
+      column-gap: 3rem;
+      align-items: start;
+    }
+    .stats {
+      grid-column: 2;
+      grid-row: 1;
+      position: sticky;
+      top: 1rem;
+    }
+    .lists {
+      grid-column: 1;
+      grid-row: 1;
+    }
+  }
   .pending {
     display: grid;
     gap: 0.5rem;

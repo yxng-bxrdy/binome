@@ -61,6 +61,7 @@
   const removeVacation = (i: number) => store.setSetting('vacations', store.data.settings.vacations.filter((_, j) => j !== i));
 </script>
 
+<div class="swrap">
 <div class="settings">
   <section>
     <h2>Un problème, une idée ?</h2>
@@ -127,7 +128,7 @@
     <button class="btn btn-quiet left" onclick={flipParity}>Non, c'est une semaine {thisParity === 'Q1' ? '2' : '1'}</button>
   </section>
 
-  <section>
+  <section class="wide">
     <h2>Emplois du temps</h2>
     <TimetableEditor />
   </section>
@@ -158,8 +159,31 @@
     </div>
   </section>
 </div>
+</div>
 
 <style>
+  .swrap {
+    container-type: inline-size;
+  }
+  @container (min-width: 860px) {
+    .swrap .settings {
+      display: block;
+      columns: 2;
+      column-gap: 1.5rem;
+    }
+    .settings > section {
+      break-inside: avoid;
+      margin-bottom: 1.5rem;
+      padding: 1.25rem 1.4rem;
+      border: 0;
+      border-radius: var(--r-l);
+      background: var(--sheet);
+      box-shadow: inset 0 0 0 1px var(--rule);
+    }
+    .settings > section.wide {
+      column-span: all;
+    }
+  }
   .settings {
     display: grid;
     gap: 0;

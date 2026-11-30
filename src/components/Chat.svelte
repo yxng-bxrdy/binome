@@ -10,7 +10,8 @@
   let {
     context = $bindable(),
     ontask,
-  }: { context: { replyTo?: string | null; taskId?: string | null } | null; ontask: (t: Task) => void } = $props();
+    fill = false,
+  }: { context: { replyTo?: string | null; taskId?: string | null } | null; ontask: (t: Task) => void; fill?: boolean } = $props();
 
   const me = $derived(store.me);
   const otherName = $derived(store.other ? store.name(store.other) : "l'autre");
@@ -65,7 +66,7 @@
   };
 </script>
 
-<div class="chat">
+<div class="chat" class:fill>
   <div class="list" bind:this={list}>
     {#if msgs.length === 0}
       <p class="empty">Pas encore de message. Écris à {otherName} ici, ou touche « Répondre » sur une ligne de l'activité, par exemple un refus.</p>
@@ -133,6 +134,10 @@
     height: calc(100dvh - 190px - var(--safe-b) - var(--safe-t));
     min-height: 320px;
   }
+  .chat.fill {
+    height: 100%;
+    min-height: 0;
+  }
   .list {
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -142,9 +147,10 @@
     padding: 0.5rem 0;
   }
   .empty {
-    margin: auto 0;
+    margin: auto;
     color: var(--ink-2);
-    max-width: 40ch;
+    max-width: 36ch;
+    text-align: center;
   }
   .day {
     align-self: center;
@@ -156,7 +162,7 @@
     display: grid;
     justify-items: start;
     gap: 0.2rem;
-    max-width: 82%;
+    max-width: min(82%, 560px);
   }
   .msg.mine {
     align-self: flex-end;
@@ -215,6 +221,9 @@
     padding: 0.6rem 0 0.25rem;
     border-top: 1px solid var(--rule);
     background: var(--paper);
+  }
+  .fill .composer {
+    background: transparent;
   }
   .ctx {
     display: flex;
