@@ -68,10 +68,22 @@
 
   // read, and kept scrolled to the latest message
   const toBottom = (smooth = false) => tick().then(() => list?.scrollTo({ top: list.scrollHeight, behavior: smooth ? 'smooth' : 'auto' }));
+  // "Vu" only when the conversation is really in front of the person: screen on, app in front
+  // (a Mac window left open behind another one does not count)
+  const looking = () => document.visibilityState === 'visible' && document.hasFocus();
   $effect(() => {
     msgs.length;
-    if (document.visibilityState === 'visible') store.markMessagesRead();
+    if (looking()) store.markMessagesRead();
     toBottom(true);
+  });
+  $effect(() => {
+    const seen = () => looking() && store.markMessagesRead();
+    addEventListener('focus', seen);
+    document.addEventListener('visibilitychange', seen);
+    return () => {
+      removeEventListener('focus', seen);
+      document.removeEventListener('visibilitychange', seen);
+    };
   });
   $effect(() => {
     if (context) tick().then(() => field?.focus());
