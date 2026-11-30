@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-11-30",
+    "title": "En défilant sur iPhone, le haut de l'écran est flou et les titres des jours restent bien visibles juste en dessous.",
+    "details": []
+  },
+  {
+    "date": "2026-11-30",
     "title": "Messages façon iMessage et design retravaillé",
     "details": [
       "Messages sur iPhone : la discussion prend tout l'écran, la barre d'onglets se cache quand le clavier s'ouvre, et la zone d'écriture reste collée au clavier.",
