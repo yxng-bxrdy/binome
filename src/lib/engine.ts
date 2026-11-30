@@ -4,6 +4,11 @@
 import type { Level, SchoolBlock, Slug, Task, World } from './types.ts';
 
 export const DAY_START = 7 * 60; // earliest time we ever suggest
+/** The call guide's hours: 9h30-11h30 and 14h-16h (minutes from midnight). */
+export const CALL_WINDOWS: [number, number][] = [
+  [9 * 60 + 30, 11 * 60 + 30],
+  [14 * 60, 16 * 60],
+];
 export const DAY_END = 21 * 60 + 30; // latest end time we ever suggest
 const STEP = 15;
 const DAY_MS = 86_400_000;
@@ -244,8 +249,19 @@ function scoreFor(world: World, task: Task, start: number, member: Slug | 'both'
       // no class before or after: the free time runs from 7h or until 22h
       const gap = Math.round(((nextSolid?.start ?? at(day, 22 * 60)) - (prevSolid?.end ?? at(day, 7 * 60))) / 60_000);
       const g = fmtGap(gap);
+      const gs = prevSolid?.end ?? at(day, 7 * 60);
+      const ge = nextSolid?.start ?? at(day, 22 * 60);
       if (gap < 20) add(-60, `Simple pause de ${g} entre deux cours : impossible de s'isoler pour ${task.kind === 'appel' ? 'appeler' : 'ça'}`);
-      else if (gap < 45) add(-50, `Seulement ${g} de trou : trop court pour s'installer`);
+      else if (task.kind === 'appel') {
+        // for a call, only the part of the free time inside the calling hours counts
+        const useful = Math.round(CALL_WINDOWS.reduce((n, [a, b]) => n + Math.max(0, Math.min(ge, at(day, b)) - Math.max(gs, at(day, a))), 0) / 60_000);
+        const u = fmtGap(useful);
+        const of = useful === gap ? `Trou de ${g}` : `Trou de ${g}, dont ${u} aux heures d'appel`;
+        if (gap < 45) add(-50, `Seulement ${g} de trou : trop court pour s'installer`);
+        else if (useful < 30) add(-25, `Trou de ${g}, mais seulement ${u} aux heures d'appel (9h30-11h30, 14h-16h)`);
+        else if (useful < 60) add(-5, `${of} : un peu juste`);
+        else add(10, `${of} : le temps d'enchaîner les appels`);
+      } else if (gap < 45) add(-50, `Seulement ${g} de trou : trop court pour s'installer`);
       else if (gap < 60) add(-15, `${g} de trou : un peu juste`);
       else add(10, `Trou de ${g} : le temps de s'installer`);
     }
@@ -405,6 +421,24 @@ export function planAll(world: World, tasks: Task[], now = Date.now()): Map<stri
     if (r) planned.push({ ...t, status: 'booked', slot_start: new Date(r.start).toISOString(), slot_member: r.member });
   }
   return out;
+}
+
+/**
+ * The free stretch around a slot for one person (or both), ignoring the task itself:
+ * the range in which the slot can be moved earlier or later.
+ */
+export function freeWindow(world: World, task: Task, start: number, member: Slug | 'both'): { start: number; end: number } {
+  const day = ymd(start);
+  const people: Slug[] = member === 'both' ? ['raphael', 'noan'] : [member];
+  const busy = people.flatMap((p) => busyFor(world, p, day, task.id));
+  const end = start + task.duration_min * 60_000;
+  let from = at(day, DAY_START);
+  let to = at(day, DAY_END);
+  for (const b of busy) {
+    if (b.end <= start) from = Math.max(from, b.end);
+    if (b.start >= end) to = Math.min(to, b.start);
+  }
+  return { start: from, end: to };
 }
 
 /** Free time both have together (for meetings). */

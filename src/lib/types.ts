@@ -130,6 +130,8 @@ export interface Settings {
   vacations: Vacation[];
   weekly_goal: number;
   call_guide?: CallGuide;
+  /** Breaks every school day (récrés), per person. */
+  daily_pauses?: Partial<Record<Slug, { start: number; end: number }[]>>;
 }
 
 export interface World {

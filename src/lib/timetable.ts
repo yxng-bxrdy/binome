@@ -8,6 +8,13 @@ export interface Pause {
   at: number; // minutes from midnight
   minutes: number;
 }
+/** A break every school day (récré), e.g. 10h20-10h35. Counted as school time, never as free time. */
+export interface DailyPause {
+  start: number;
+  end: number;
+}
+
+/** A half-day: from start to end, minus its free periods ("trous", stored in `pauses`). */
 export interface HalfDay {
   start: number;
   end: number;
@@ -19,7 +26,9 @@ export const halfOf = (b: { start_min: number }): Half => (b.start_min < NOON ? 
 
 type Seg = [number, number];
 
-function segmentsFor(blocks: SchoolBlock[], member: Slug, weekday: number, half: Half, week: 'Q1' | 'Q2'): Seg[] {
+const inPause = (from: number, to: number, pauses: DailyPause[]) => pauses.some((p) => from >= p.start && to <= p.end);
+
+function segmentsFor(blocks: SchoolBlock[], member: Slug, weekday: number, half: Half, week: 'Q1' | 'Q2', pauses: DailyPause[] = []): Seg[] {
   const segs = blocks
     .filter((b) => b.member === member && b.weekday === weekday && halfOf(b) === half && (b.parity === 'all' || b.parity === week))
     .map((b): Seg => [b.start_min, b.end_min])
@@ -28,19 +37,20 @@ function segmentsFor(blocks: SchoolBlock[], member: Slug, weekday: number, half:
   const out: Seg[] = [];
   for (const s of segs) {
     const last = out.at(-1);
-    if (last && s[0] <= last[1]) last[1] = Math.max(last[1], s[1]);
+    // touching pieces, or pieces separated only by a daily break, are one stretch of school
+    if (last && (s[0] <= last[1] || inPause(last[1], s[0], pauses))) last[1] = Math.max(last[1], s[1]);
     else out.push([s[0], s[1]]);
   }
   return out;
 }
 
 /** The morning or afternoon of a day, for one week, as start, end and pauses. */
-export function readHalf(blocks: SchoolBlock[], member: Slug, weekday: number, half: Half, week: 'Q1' | 'Q2'): HalfDay | null {
-  const segs = segmentsFor(blocks, member, weekday, half, week);
+export function readHalf(blocks: SchoolBlock[], member: Slug, weekday: number, half: Half, week: 'Q1' | 'Q2', pauses: DailyPause[] = []): HalfDay | null {
+  const segs = segmentsFor(blocks, member, weekday, half, week, pauses);
   if (!segs.length) return null;
-  const pauses: Pause[] = [];
-  for (let i = 1; i < segs.length; i++) pauses.push({ at: segs[i - 1][1], minutes: segs[i][0] - segs[i - 1][1] });
-  return { start: segs[0][0], end: segs.at(-1)![1], pauses };
+  const holes: Pause[] = [];
+  for (let i = 1; i < segs.length; i++) holes.push({ at: segs[i - 1][1], minutes: segs[i][0] - segs[i - 1][1] });
+  return { start: segs[0][0], end: segs.at(-1)![1], pauses: holes };
 }
 
 /** Pieces of class time once the pauses are cut out. Pauses outside the half-day are ignored. */
@@ -72,10 +82,11 @@ export function writeHalf(
   week: 'Q1' | 'Q2',
   value: HalfDay | null,
   newId: () => string,
+  pauses: DailyPause[] = [],
 ): { upsert: SchoolBlock[]; remove: string[] } {
   const other = week === 'Q1' ? 'Q2' : 'Q1';
   const mine = value ? toSegments(value) : [];
-  const theirs = segmentsFor(blocks, member, weekday, half, other);
+  const theirs = segmentsFor(blocks, member, weekday, half, other, pauses);
   const remove = blocks.filter((b) => b.member === member && b.weekday === weekday && halfOf(b) === half).map((b) => b.id);
   const make = (segs: Seg[], parity: Parity) =>
     segs.map(([s, e]): SchoolBlock => ({ id: newId(), member, weekday, start_min: s, end_min: e, parity, label: 'Cours' }));
@@ -86,4 +97,22 @@ export function writeHalf(
   const onlyTheirs = theirs.filter((s) => !shared.some((t) => key(t) === key(s)));
   const upsert = same(mine, theirs) ? make(mine, 'all') : [...make(shared, 'all'), ...make(onlyMine, week), ...make(onlyTheirs, other)];
   return { upsert, remove };
+}
+
+/** Rewrite all of a person's classes so daily breaks are inside the class stretches (one-off cleanup). */
+export function normalizeMember(blocks: SchoolBlock[], member: Slug, pauses: DailyPause[], newId: () => string) {
+  let list = blocks.slice();
+  const remove = new Set<string>();
+  for (let d = 1; d <= 7; d++)
+    for (const half of ['am', 'pm'] as Half[]) {
+      for (const week of ['Q1', 'Q2'] as const) {
+        const v = readHalf(list, member, d, half, week, pauses);
+        const r = writeHalf(list, member, d, half, week, v, newId, pauses);
+        r.remove.forEach((id) => remove.add(id));
+        list = [...list.filter((b) => !r.remove.includes(b.id)), ...r.upsert];
+      }
+    }
+  const ids = new Set(blocks.map((b) => b.id));
+  const added = list.filter((b) => b.member === member && !ids.has(b.id));
+  return { upsert: added, remove: [...remove].filter((id) => ids.has(id)) };
 }

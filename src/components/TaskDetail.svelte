@@ -6,6 +6,7 @@
   import { duration, fromTimeInput, hour, longDate, toTimeInput, when, whoLabel } from '../lib/format.ts';
   import type { Slug, Task } from '../lib/types.ts';
   import RequestCard from './RequestCard.svelte';
+  import TimeShift from './TimeShift.svelte';
   import Signal from './Signal.svelte';
 
   let { task, onclose, onrecos, oncall }: { task: Task; onclose: () => void; onrecos: (r: Rating[]) => void; oncall: (t: Task) => void } = $props();
@@ -18,6 +19,12 @@
   $effect(() => onrecos(recos));
 
   let open = $state<number | null>(0);
+  // the open suggestion, possibly moved earlier or later
+  let adjusted = $state<Rating | null>(null);
+  $effect(() => {
+    open;
+    adjusted = null;
+  });
   let picking = $state(false);
   let pickDay = $state(ymd(Date.now() + 86_400_000));
   let pickTime = $state('15:00');
@@ -130,14 +137,16 @@
             <Signal level={r.level} />
           </button>
           {#if open === i}
+            {@const cur = adjusted ?? r}
             <div class="why">
-              <p class="score tabular">Note : <b>{r.score}</b> sur 100</p>
+              <p class="score tabular">Note : <b>{cur.score}</b> sur 100</p>
               <ul>
-                {#each r.reasons.slice(0, 4) as reason}
+                {#each cur.reasons.slice(0, 4) as reason}
                   <li class:minus={reason.effect < 0}>{reason.text}</li>
                 {/each}
               </ul>
-              <button class="btn btn-ink" onclick={() => book(r)}>{actionLabel(r)}</button>
+              <TimeShift task={t} base={r} onchange={(x) => (adjusted = x.start === r.start ? null : x)} />
+              <button class="btn btn-ink" onclick={() => book(cur)}>{actionLabel(cur)}{cur.start !== r.start ? ` à ${hour(cur.start)}` : ''}</button>
               {#if store.needsAnswer(r.member)}<p class="muted small">{otherName} devra accepter.</p>{/if}
             </div>
           {/if}

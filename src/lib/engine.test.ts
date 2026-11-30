@@ -196,10 +196,10 @@ describe('size of the gap between two classes', () => {
 
   it('a gap of an hour or more is preferred', () => {
     const w = withBreak();
-    const big = rateSlot(w, call(), at('2026-12-01', 12 * 60 + 30), SUNDAY_NIGHT); // lunch gap 1h30
+    const big = rateSlot(w, call(), at('2026-12-02', 10 * 60), SUNDAY_NIGHT); // free Wednesday morning
     const small = rateSlot(w, call({ duration_min: 10 }), at('2026-12-01', 10 * 60 + 2), SUNDAY_NIGHT);
     expect(big.score).toBeGreaterThan(small.score + 30);
-    expect(big.reasons.some((x) => x.text.includes('1 h 30'))).toBe(true);
+    expect(big.reasons.some((x) => x.text.includes("aux heures d'appel"))).toBe(true);
   });
 
   it('suggestions never land in a short break', () => {
@@ -296,5 +296,25 @@ describe('mergeBlocks', () => {
     const show = keep.map((k) => `${k.weekday}:${k.start_min}-${k.end_min}:${k.parity}`).sort();
     expect(show).toEqual(['1:480-535:all', '1:600-715:all', '5:780-835:Q1', '5:835-1045:all']);
     expect(remove.sort()).toEqual(['b', 'e', 'f']);
+  });
+});
+
+describe('free time that counts for a call', () => {
+  it('a long free afternoon only counts its calling hours', () => {
+    const w = world();
+    // Tuesday: class until 15h40, then free until the evening: 6 h of free time, only 20 min in 14h-16h
+    w.blocks.push({ id: 'x', member: 'raphael', weekday: 2, start_min: 13 * 60, end_min: 15 * 60 + 40, parity: 'all', label: 'Cours' });
+    const r = rateSlot(w, call(), at('2026-12-01', 15 * 60 + 40), SUNDAY_NIGHT);
+    expect(r.reasons.some((x) => x.text.includes("seulement 20 min aux heures d'appel"))).toBe(true);
+  });
+});
+
+describe('freeWindow', () => {
+  it('gives the free stretch around a slot', async () => {
+    const { freeWindow } = await import('./engine.ts');
+    const w = world(); // Raphaël: Monday class 8h-12h
+    const win = freeWindow(w, call(), at('2026-11-30', 12 * 60 + 30), 'raphael');
+    expect(new Date(win.start).getHours()).toBe(12);
+    expect(new Date(win.end).getHours() * 60 + new Date(win.end).getMinutes()).toBe(21 * 60 + 30);
   });
 });

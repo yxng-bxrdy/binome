@@ -1,16 +1,16 @@
-// What the app can do, shown on the "Fonctions" page. Newest additions carry a date.
-// `go` opens the place in the app where the feature lives.
+// What the app can do, shown on the "Fonctions" page, grouped in menus that open.
+// Every feature says where it is (`where`), and `go` opens that place.
 
-export type Go = 'semaine' | 'placer' | 'fil' | 'reglages' | 'nouveau' | 'occupe';
+export type Go = 'semaine' | 'placer' | 'fil' | 'reglages' | 'nouveau' | 'occupe' | 'signaler';
 
 export interface Feature {
   title: string;
   text: string;
-  where?: string;
+  where: string;
+  whereDesktop?: string; // where to find it on a large screen, when different
   go?: Go;
   added?: string; // YYYY-MM-DD, for the "Nouveau" tag
   device?: 'phone' | 'desktop'; // only shown on that kind of screen
-  whereDesktop?: string; // where to find it on a large screen, when different
 }
 
 export interface FeatureGroup {
@@ -18,83 +18,75 @@ export interface FeatureGroup {
   items: Feature[];
 }
 
-export const FEATURES_VERSION = '2026-11-29g';
+export const FEATURES_VERSION = '2026-11-30a';
 
 export const FEATURES: FeatureGroup[] = [
   {
-    title: 'Ton emploi du temps',
+    title: 'Le planning',
     items: [
       {
         title: 'Ta journée en clair',
         device: 'phone',
-        text: "Un jour à la fois : toi à gauche, l’autre à droite, chaque cours écrit avec ses heures. La bande jaune montre quand vous êtes libres tous les deux.",
-        where: 'Semaine. Touche un jour en haut, ou glisse à gauche ou à droite.',
+        text: 'Un jour à la fois : toi à gauche, l’autre à droite. La bande jaune : libres tous les deux.',
+        where: 'Onglet Semaine. Touche un jour en haut, ou glisse sur le côté.',
         go: 'semaine',
       },
       {
         title: 'Toute la semaine',
         device: 'desktop',
-        text: 'Toute la semaine avec deux colonnes par jour (toi à gauche, l’autre à droite), et la liste « À placer » à côté. Le bouton « Libres tous les deux » ajoute les bandes jaunes. Touche un jour pour voir son détail.',
+        text: 'Deux colonnes par jour, toi à gauche, l’autre à droite. Chaque créneau réservé est dans la colonne de celui qui le fait.',
+        where: 'Onglet Semaine.',
         go: 'semaine',
       },
       {
-        title: 'Je suis occupé, un cours est annulé',
-        text: "Bloque un moment (une fois ou chaque semaine), ou libère un cours annulé. L’autre est prévenu, et les conseils en tiennent compte tout de suite.",
-        where: 'Bouton + en bas à droite.',
-        whereDesktop: 'Bouton « Ajouter » dans la colonne de gauche, ou touche un jour.',
+        title: 'Je suis occupé, cours annulé',
+        text: 'Bloque un moment (une fois ou chaque semaine), ou libère un cours annulé.',
+        where: 'Bouton + en bas à droite, « Je suis occupé ».',
+        whereDesktop: 'Colonne de gauche, « Ajouter », puis « Je suis occupé ».',
         go: 'occupe',
       },
       {
-        title: 'Modifier ton emploi du temps',
-        text: 'Choisis la semaine 1 ou 2 pour voir tes cours comme tu les vis, avec une barre par jour de 8h à 18h. Touche un cours pour changer ses heures ou ses semaines, ou ajoute-en un. Deux cours qui se suivent sans pause sont regroupés tout seuls.',
-        where: 'Réglages, « Emplois du temps ».',
+        title: 'Ton emploi du temps',
+        text: 'Tes pauses une seule fois (les mêmes tous les jours), puis pour chaque jour : matin de … à …, après-midi de … à …. Semaine 1 et semaine 2.',
+        where: 'Onglet Réglages, « Emplois du temps ».',
         go: 'reglages',
-        added: '2026-11-29',
-      },
-      {
-        title: 'Semaines 1 et 2, vacances',
-        text: "L’appli sait si c’est une semaine 1 ou 2, et ne compte plus les cours pendant les vacances.",
-        where: 'Réglages.',
-        go: 'reglages',
+        added: '2026-11-30',
       },
     ],
   },
   {
-    title: 'Placer un appel ou un rendez-vous',
+    title: 'Placer un appel',
     items: [
       {
-        title: 'Les meilleurs moments',
-        text: "Pour chaque événement, l’appli propose les 3 meilleurs moments. Pour un appel « le premier libre », tu peux voir les meilleurs, ou seulement les tiens, ou seulement ceux de l’autre.",
-        where: 'À placer, puis touche un événement.',
-        whereDesktop: 'Dans la liste « À placer » à droite de la semaine, touche un événement.',
+        title: 'Les 3 meilleurs moments',
+        text: 'Pour tout le monde, pour toi ou pour l’autre. Ouvre un moment pour voir pourquoi.',
+        where: 'Onglet À placer, touche un appel.',
         go: 'placer',
-        added: '2026-11-29',
       },
       {
-        title: 'Une note sur 100, en couleur',
-        text: 'Chaque moment reçoit une note, du rouge (très mauvais) au vert (très bon), avec les raisons : un cours, une pause de 15 minutes, la pause de midi, les heures conseillées par le guide, la marge avant et après, la date limite.',
-        added: '2026-11-29',
+        title: 'Changer l’heure d’un moment',
+        text: 'Avance ou recule un moment conseillé de 15 en 15 minutes dans le temps libre autour. La note se met à jour.',
+        where: 'Dans un appel, ouvre un moment conseillé : « − 15 min / + 15 min ».',
+        go: 'placer',
+        added: '2026-11-30',
+      },
+      {
+        title: 'La note sur 100',
+        text: 'Du rouge au vert, avec les raisons. Seul le temps libre aux heures d’appel (9h30-11h30, 14h-16h) compte pour un appel.',
+        where: 'Partout où un moment est proposé.',
+        added: '2026-11-30',
       },
       {
         title: 'Choisir un autre moment',
-        text: "Tape un jour et une heure : la note s’affiche tout de suite, avec ce qui ne va pas.",
-        where: 'Dans un événement, « Choisir un autre moment ».',
-        go: 'placer',
-      },
-      {
-        title: 'Les grands trous avant tout',
-        text: "Une récré de 15 minutes est notée très mauvais : impossible de s’isoler au lycée. Un trou d’une heure ou plus fait monter la note.",
-      },
-      {
-        title: 'Une liste bien répartie',
-        text: 'Chaque appel de la liste reçoit son propre créneau, et les appels sont regroupés quand c’est possible.',
+        text: 'Un jour et une heure au choix : la note s’affiche tout de suite.',
+        where: 'Dans un appel, « Choisir un autre moment ».',
         go: 'placer',
       },
       {
         title: 'Ajouter un événement',
-        text: 'Un appel, une réunion ou autre chose, avec sa durée, qui s’en occupe, une date limite et un numéro.',
+        text: 'Appel, réunion ou autre, avec durée, qui s’en occupe, date limite, numéro.',
         where: 'Bouton +, « Nouvel événement ».',
-        whereDesktop: 'Bouton « Ajouter » dans la colonne de gauche.',
+        whereDesktop: 'Colonne de gauche, « Ajouter ».',
         go: 'nouveau',
       },
     ],
@@ -103,21 +95,23 @@ export const FEATURES: FeatureGroup[] = [
     title: 'À deux',
     items: [
       {
-        title: "Proposer un créneau à l’autre",
-        text: "Pour toi, tu réserves directement. Pour l’autre (ou pour vous deux), tu lui proposes : il accepte, ou il refuse en disant pourquoi. En attendant, le créneau est gardé et s’affiche en pointillés.",
-        added: '2026-11-29',
+        title: 'Proposer un créneau à l’autre',
+        text: 'Pour toi, tu réserves. Pour l’autre, tu proposes : il accepte, accepte à une autre heure, ou refuse en disant pourquoi.',
+        where: 'Dans un appel, « Proposer à … ». La réponse s’ouvre en grand à l’arrivée dans l’appli.',
+        go: 'placer',
+        added: '2026-11-30',
       },
       {
         title: 'Le fil',
-        text: "Tout ce que l’autre fait : réservations, annulations, demandes, appels passés. Un point rose apparaît sur l’onglet quand il y a du nouveau.",
+        text: 'Tout ce qui s’est passé, écrit de ton côté : « Tu as proposé… », « Noan te propose… ».',
+        where: 'Onglet Fil (point rose quand il y a du nouveau).',
         go: 'fil',
       },
       {
         title: 'Qui a combien d’appels',
-        text: "Deux barres montrent vos appels de la semaine. Les conseils donnent l’avantage à celui qui en a le moins.",
-        where: 'En haut de « À placer ».',
+        text: 'Une barre par personne. Les conseils favorisent celui qui en a le moins.',
+        where: 'Onglet À placer, en haut.',
         go: 'placer',
-        added: '2026-11-29',
       },
     ],
   },
@@ -125,23 +119,21 @@ export const FEATURES: FeatureGroup[] = [
     title: 'Les appels',
     items: [
       {
-        title: "L’écran d’appel",
-        text: "Le guide d’appel s’affiche avec ton prénom et le nom de l’organisme déjà remplis, et une case pour chaque réponse. Ce que tu tapes reste sur le téléphone, même si l’appli se ferme.",
+        title: 'L’écran d’appel',
+        text: 'Le guide d’appel avec ton prénom et le nom de l’organisme, une case par réponse.',
         where: 'Dans un appel, « Appeler maintenant » ou « Ouvrir l’écran d’appel ».',
         go: 'placer',
-        added: '2026-11-29',
       },
       {
-        title: 'Un seul rappel, un autre jour',
-        text: "Pas de réponse : l’appel revient à placer pour un autre jour. Au deuxième essai sans réponse, l’organisme passe en injoignable.",
-        added: '2026-11-29',
-      },
-      {
-        title: 'Le test qui dira oui ou non',
-        text: "Personnes jointes sur 20, exemples demandés sur 5, « je paierais » sur 2. Avec les tâches de paperasse citées et la liste des exemples à envoyer.",
-        where: 'En haut de « À placer ».',
+        title: 'Le test oui ou non',
+        text: 'Jointes sur 20, exemples sur 5, « je paierais » sur 2, et les exemples à envoyer.',
+        where: 'Onglet À placer, en haut.',
         go: 'placer',
-        added: '2026-11-29',
+      },
+      {
+        title: 'Un seul rappel',
+        text: 'Pas de réponse : un autre jour. Deux fois sans réponse : injoignable.',
+        where: 'À la fin de l’écran d’appel, « Pas de réponse ».',
       },
     ],
   },
@@ -149,32 +141,21 @@ export const FEATURES: FeatureGroup[] = [
     title: 'Notifications et agenda',
     items: [
       {
-        title: 'Prévenu quand ça bouge',
-        text: "Demande reçue, acceptée ou refusée, créneau annulé, moment conseillé : une notification sur l’iPhone et le Mac.",
-        where: 'Réglages, « Activer sur cet appareil ». Sur iPhone, ajoute d’abord Binôme à l’écran d’accueil.',
-        whereDesktop: 'Réglages, « Activer sur cet appareil ». Sur Mac, dans Safari ou Chrome.',
+        title: 'Notifications',
+        text: 'Demandes, réponses, annulations, nouvelles versions, rappel 15 min avant, résumé à 7h30.',
+        where: 'Onglet Réglages, « Activer sur cet appareil ». Sur iPhone, depuis l’icône de l’écran d’accueil.',
+        go: 'reglages',
+      },
+      {
+        title: 'Dans Calendrier',
+        text: 'Tes créneaux réservés dans l’app Calendrier, mis à jour tout seuls.',
+        where: 'Onglet Réglages, « Ajouter à Calendrier ».',
         go: 'reglages',
       },
       {
         title: 'Toujours la dernière version',
-        text: 'Quand une nouvelle version est en ligne, un bandeau propose de mettre à jour, et une notification dit ce qui a changé. La date de ta version est dans Réglages.',
-        where: 'Réglages, « Version de l’appli ».',
-        go: 'reglages',
-        added: '2026-11-29',
-      },
-      {
-        title: 'Rappel un quart d’heure avant',
-        text: 'Avec le numéro à appeler dans la notification.',
-      },
-      {
-        title: 'Le résumé du matin',
-        text: "À 7h30 : tes créneaux du jour, les demandes à accepter et les appels qui restent à placer. Le week-end, seulement s’il y a quelque chose.",
-        added: '2026-11-29',
-      },
-      {
-        title: 'Dans Calendrier',
-        text: "Tes créneaux réservés apparaissent dans l’app Calendrier de l’iPhone et du Mac, et se mettent à jour tout seuls.",
-        where: 'Réglages, « Ajouter à Calendrier ».',
+        text: 'Un bandeau propose de mettre à jour. Le détail des versions est dans « Mises à jour », en haut de cette page.',
+        where: 'Onglet Réglages, « Version de l’appli ».',
         go: 'reglages',
       },
     ],
@@ -184,20 +165,21 @@ export const FEATURES: FeatureGroup[] = [
     items: [
       {
         title: 'Signaler un problème ou une idée',
-        text: 'Écris ce qui ne marche pas, ou ce que tu voudrais. Claude le corrige et met l’appli à jour tout seul (quand l’ordinateur de Raphaël est allumé), et une barre montre où il en est. S’il n’a plus de crédit, la mise à jour se met en pause sans rien casser et reprend plus tard.',
-        where: 'Réglages, ou en haut de cette page.',
-        go: 'reglages',
-        added: '2026-11-29',
+        text: 'Claude corrige et met l’appli à jour tout seul, avec une barre d’avancement. Sans crédit, ça se met en pause sans rien casser.',
+        where: 'Onglet Réglages, en haut, ou bouton en haut de cette page.',
+        go: 'signaler',
       },
       {
-        title: 'Parle à Claude, il met l’appli à jour',
-        text: "« Ajoute un appel à… », « Noan est occupé jeudi soir », « recopie les réponses des appels dans le coffre » : Claude s’en occupe.",
+        title: 'Parler à Claude',
+        text: '« Ajoute un appel à… », « Noan est occupé jeudi soir », « recopie les réponses des appels ».',
+        where: 'Dans Claude, sur l’ordinateur.',
       },
     ],
   },
 ];
 
-export const COMING: Feature[] = [
-  { title: 'Suivis automatiques', text: 'Une tâche « Envoyer l’exemple à… » quand quelqu’un le demande, et « Rappeler dans 3 semaines » à la fin de l’appel.' },
-  { title: 'Placer toute la semaine d’un coup', text: 'Un bouton place les meilleurs créneaux pour plusieurs appels et envoie les demandes à l’autre pour les siens.' },
+export const COMING: { title: string; text: string }[] = [
+  { title: 'Suivis automatiques', text: '« Envoyer l’exemple à… » et « Rappeler dans 3 semaines » créés tout seuls.' },
+  { title: 'Placer toute la semaine d’un coup', text: 'Un bouton place plusieurs appels et envoie les demandes à l’autre.' },
+  { title: 'Pronote', text: 'Les cours annulés et les profs absents pris en compte tout seuls.' },
 ];

@@ -6,6 +6,23 @@
   let { ontask }: { ontask: (t: Task) => void } = $props();
 
   const items = $derived(store.data.activity);
+
+  // Messages are written for the person who receives them ("Raphaël te propose…").
+  // When you are the one who did it, say it from your side ("Tu as proposé à Noan…").
+  const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  function text(a: (typeof items)[number]): string {
+    if (!store.me || a.actor !== store.me) return a.message;
+    const me = esc(store.name(store.me));
+    const other = store.other ? store.name(store.other) : "l'autre";
+    return a.message
+      .replace(new RegExp(`^${me} te propose (« .*? »)`), `Tu as proposé $1 à ${other}`)
+      .replace(" Accepte ou refuse dans l'appli.", ' En attente de sa réponse.')
+      .replace(new RegExp(`^${me} a `), 'Tu as ')
+      .replace(new RegExp(`^${me} est `), 'Tu es ')
+      .replace(new RegExp(`^Un cours de ${me} est`), 'Un de tes cours est')
+      .replace(/ pour toi\b/g, ` pour ${other}`)
+      .replace(' sa demande', ' ta demande');
+  }
   const open = (id: string | null) => {
     const t = id && store.data.tasks.find((x) => x.id === id);
     if (t && t.status !== 'dropped') ontask(t);
@@ -22,7 +39,7 @@
         <li>
           <button onclick={() => open(a.task_id)} disabled={!a.task_id}>
             <span class="dot {a.actor}" aria-hidden="true"></span>
-            <span class="text">{a.message}</span>
+            <span class="text">{text(a)}</span>
             <span class="time">{ago(a.created_at, store.now)}</span>
           </button>
         </li>

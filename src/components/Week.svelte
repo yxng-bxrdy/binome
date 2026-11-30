@@ -103,6 +103,8 @@
           {@const who = ev.t.slot_member ?? ev.t.assignee}
           <button
             class="event {who}"
+            class:lane2={who !== 'both' && who !== people[0]}
+            class:lane1={who === people[0]}
             style:--c={ev.t.level ? `var(--l${ev.t.level})` : 'var(--muted)'}
             class:waiting={ev.t.status === 'requested'}
             style="top: {top(ev.s)}%; height: max(36px, {height(ev.s, ev.e)}%)"
@@ -327,6 +329,13 @@
     font-size: 0.62rem;
     line-height: 1.15;
     box-shadow: 0 0 0 1.5px var(--paper), inset -4px 0 0 var(--c);
+  }
+  /* a booked slot sits in the column of the person who does it (both: across the day) */
+  .event.lane1 {
+    right: calc(50% + 1px);
+  }
+  .event.lane2 {
+    left: calc(50% + 1px);
   }
   .event.raphael {
     border-left: 3px solid var(--pink);

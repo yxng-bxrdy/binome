@@ -4,6 +4,8 @@
   import { duration, hour, when } from '../lib/format.ts';
   import type { Slug, Task } from '../lib/types.ts';
   import Signal from './Signal.svelte';
+  import TimeShift from './TimeShift.svelte';
+  import type { Rating } from '../lib/engine.ts';
 
   let { task, ondone }: { task: Task; ondone?: () => void } = $props();
 
@@ -15,9 +17,13 @@
   // re-rate now: the timetable may have changed since the request was sent
   const rating = $derived(store.rate(task, start, (task.slot_member ?? undefined) as Slug | 'both' | undefined));
 
+  // accept at another time: the free time around the proposed slot
+  let moving = $state(false);
+  let moved = $state<Rating | null>(null);
+
   async function accept() {
     busy = true;
-    await store.accept(task);
+    await store.accept(task, moved && moved.start !== start ? moved : undefined);
     busy = false;
     ondone?.();
   }
@@ -59,9 +65,20 @@
     </form>
   {:else}
     <div class="row">
-      <button class="btn btn-ink grow" onclick={accept} disabled={busy}>Accepter</button>
+      <button class="btn btn-ink grow" onclick={() => ((moved = null), accept())} disabled={busy}>Accepter</button>
       <button class="btn btn-line grow" onclick={() => (refusing = true)} disabled={busy}>Refuser</button>
     </div>
+    <button class="btn btn-quiet other" aria-expanded={moving} onclick={() => ((moving = !moving), (moved = null))}>
+      {moving ? 'Garder l’heure proposée' : 'Accepter à une autre heure'}
+    </button>
+    {#if moving}
+      <TimeShift task={task} base={rating} onchange={(x) => (moved = x)} />
+      <div class="row">
+        <button class="btn btn-ink grow" onclick={accept} disabled={busy || !moved || moved.start === start}>
+          {moved && moved.start !== start ? `Accepter à ${hour(moved.start)}` : 'Choisis une autre heure'}
+        </button>
+      </div>
+    {/if}
   {/if}
 </article>
 
@@ -138,6 +155,10 @@
     display: flex;
     gap: 0.5rem;
     flex-wrap: wrap;
+  }
+  .other {
+    justify-self: start;
+    padding-left: 0;
   }
   .grow {
     flex: 1;

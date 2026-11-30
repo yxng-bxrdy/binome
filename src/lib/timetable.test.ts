@@ -49,3 +49,15 @@ describe('writing a day', () => {
     expect(r.remove).toEqual(['a']);
   });
 });
+
+describe('daily breaks', () => {
+  it('a break between two classes is school time, not a free period', async () => {
+    const { normalizeMember } = await import('./timetable.ts');
+    const pauses = [{ start: 620, end: 635 }]; // 10h20-10h35
+    const blocks = [b('a', 4, 815, 925, 'Q2'), b('b', 4, 940, 1050, 'Q2'), b('c', 4, 815, 1050, 'Q1')]; // jeudi: 13h35-15h25 + 15h40-17h30 (S2), 13h35-17h30 (S1)
+    expect(readHalf(blocks, 'noan', 4, 'pm', 'Q2', [{ start: 925, end: 940 }])).toEqual({ start: 815, end: 1050, pauses: [] });
+    const r = normalizeMember(blocks, 'noan', [{ start: 925, end: 940 }, ...pauses], id);
+    expect(r.remove.sort()).toEqual(['a', 'b', 'c']);
+    expect(r.upsert.map((x) => `${x.weekday}:${x.start_min}-${x.end_min}:${x.parity}`)).toEqual(['4:815-1050:all']);
+  });
+});

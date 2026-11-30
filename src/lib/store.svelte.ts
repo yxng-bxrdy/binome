@@ -197,12 +197,26 @@ class Store {
       .sort((a, b) => (a.slot_start ?? '').localeCompare(b.slot_start ?? ''));
   }
 
-  async accept(t: Task) {
+  /** Accept a request, at the proposed time or at another time picked in the free time around it. */
+  async accept(t: Task, other?: Rating) {
+    const start = other ? other.start : Date.parse(t.slot_start!);
     try {
-      await backend.upsert('tasks', { ...$state.snapshot(t), status: 'booked', updated_at: new Date().toISOString() });
+      await backend.upsert('tasks', {
+        ...$state.snapshot(t),
+        status: 'booked',
+        ...(other ? { slot_start: new Date(other.start).toISOString(), level: other.level } : {}),
+        updated_at: new Date().toISOString(),
+      });
       if (t.booked_by && t.booked_by !== this.me)
-        await this.log('accepted', `${this.name(this.me!)} a accepté « ${t.title} » ${when(Date.parse(t.slot_start!))}.`, t.id, t.booked_by);
-      this.say(`C'est noté : ${when(Date.parse(t.slot_start!))}.`);
+        await this.log(
+          'accepted',
+          other
+            ? `${this.name(this.me!)} a accepté « ${t.title} », mais ${when(start)} au lieu de ${when(Date.parse(t.slot_start!))}.`
+            : `${this.name(this.me!)} a accepté « ${t.title} » ${when(start)}.`,
+          t.id,
+          t.booked_by,
+        );
+      this.say(`C'est noté : ${when(start)}.`);
     } catch (e) {
       this.fail(e);
     }

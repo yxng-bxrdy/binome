@@ -1,0 +1,51 @@
+[
+  {
+    "date": "2026-11-30",
+    "title": "Pauses, notes plus justes, changer l'heure, fil à ton nom",
+    "details": [
+      "Emploi du temps : tes pauses une seule fois pour toute la semaine, puis matin et après-midi pour chaque jour.",
+      "Notes : pour un appel, seul le temps libre aux heures d'appel (9h30-11h30, 14h-16h) compte. Un trou de 6 h qui commence à 15h40 ne compte plus comme 6 h d'appels.",
+      "Un moment conseillé peut être avancé ou reculé de 15 en 15 minutes, et une demande peut être acceptée à une autre heure.",
+      "Le fil est écrit de ton côté : « Tu as proposé… » au lieu de « Raphaël te propose ».",
+      "Sur Mac, un créneau réservé reste dans la colonne de celui qui le fait.",
+      "Page Fonctions rangée en menus, avec l'endroit où trouver chaque fonction, et cet historique des mises à jour."
+    ]
+  },
+  {
+    "date": "2026-11-29",
+    "title": "Signaler un problème, emploi du temps simplifié",
+    "details": [
+      "Bouton « Signaler un problème » : Claude corrige et met l'appli à jour tout seul, avec une barre d'avancement.",
+      "Les notifications de nouvelle version arrivent sur le téléphone et le Mac.",
+      "La page ne bouge plus sur les côtés sur iPhone.",
+      "Emploi du temps par matin et après-midi ; les cours de Noan entrés un par un ont été regroupés."
+    ]
+  },
+  {
+    "date": "2026-11-29",
+    "title": "Version de l'appli et page Fonctions",
+    "details": [
+      "Un bandeau prévient quand une nouvelle version est en ligne ; la date de ta version est dans Réglages.",
+      "Page Fonctions, avec seulement ce qui marche sur ton appareil (iPhone ou Mac)."
+    ]
+  },
+  {
+    "date": "2026-11-29",
+    "title": "Écran d'appel, test oui ou non, résumé du matin",
+    "details": [
+      "Le guide d'appel s'affiche pendant l'appel, avec une case par réponse.",
+      "Le tableau « Le test de la veille Qualiopi » se remplit tout seul.",
+      "Les conseils suivent les heures du guide ; deux essais sans réponse : injoignable.",
+      "Barres « Appels de la semaine » et résumé à 7h30.",
+      "Meilleurs moments : pour tout le monde, pour toi ou pour l'autre ; notes recalibrées sur 100."
+    ]
+  },
+  {
+    "date": "2026-11-29",
+    "title": "Première version de Binôme",
+    "details": [
+      "Vos deux emplois du temps, les 37 appels à placer, les 3 meilleurs moments avec une note en couleur.",
+      "Demandes à accepter ou refuser, notifications, rappel 15 min avant, abonnement Calendrier."
+    ]
+  }
+]

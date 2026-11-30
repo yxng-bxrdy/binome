@@ -1,10 +1,10 @@
 <script lang="ts">
-  // The timetable said simply: for each day, the morning and the afternoon (from … to …),
-  // then the pauses and how long they last. One week at a time (week 1 / week 2).
+  // The timetable said simply: the breaks of every day (récrés) once, then for each day
+  // the morning and the afternoon (from … to …), with any free period inside. Week 1 / week 2.
   import { mondayOf, parityOf, ymd, fmtMin } from '../lib/engine.ts';
   import { store } from '../lib/store.svelte.ts';
   import { fromTimeInput, toTimeInput, uid } from '../lib/format.ts';
-  import { readHalf, writeHalf, type Half, type HalfDay } from '../lib/timetable.ts';
+  import { normalizeMember, readHalf, writeHalf, type DailyPause, type Half, type HalfDay } from '../lib/timetable.ts';
   import { untrack } from 'svelte';
   import type { Slug } from '../lib/types.ts';
 
@@ -20,9 +20,10 @@
   let week = $state<'Q1' | 'Q2'>(thisWeek);
 
   // editable copy of each day, as text fields
+  // a free period inside a half-day ("trou"), as from/to
   interface PauseDraft {
-    at: string;
-    minutes: number;
+    from: string;
+    to: string;
   }
   interface HalfDraft {
     on: boolean;
@@ -34,11 +35,40 @@
 
   const toDraft = (h: HalfDay | null, def: { from: number; to: number }): HalfDraft =>
     h
-      ? { on: true, start: toTimeInput(h.start), end: toTimeInput(h.end), pauses: h.pauses.map((p) => ({ at: toTimeInput(p.at), minutes: p.minutes })) }
+      ? { on: true, start: toTimeInput(h.start), end: toTimeInput(h.end), pauses: h.pauses.map((p) => ({ from: toTimeInput(p.at), to: toTimeInput(p.at + p.minutes) })) }
       : { on: false, start: toTimeInput(def.from), end: toTimeInput(def.to), pauses: [] };
 
+  // the person's daily breaks
+  const dailyPauses = $derived<DailyPause[]>(store.data.settings.daily_pauses?.[whose] ?? []);
   const read = (d: number): DayDraft =>
-    Object.fromEntries(HALVES.map((h) => [h.key, toDraft(readHalf(store.data.blocks, whose, d, h.key, week), h)])) as DayDraft;
+    Object.fromEntries(HALVES.map((h) => [h.key, toDraft(readHalf(store.data.blocks, whose, d, h.key, week, dailyPauses), h)])) as DayDraft;
+
+  let pauseDraft = $state<{ from: string; to: string }[]>([]);
+  let pausesSaved = $state('');
+  $effect(() => {
+    const p = dailyPauses.map((x) => ({ from: toTimeInput(x.start), to: toTimeInput(x.end) }));
+    untrack(() => {
+      if (JSON.stringify(pauseDraft) === pausesSaved || pausesSaved === '' || lastPauseWho !== whose) {
+        pauseDraft = p;
+        pausesSaved = JSON.stringify(p);
+        lastPauseWho = whose;
+      }
+    });
+  });
+  let lastPauseWho = '';
+  const pausesDirty = $derived(JSON.stringify(pauseDraft) !== pausesSaved);
+  const pauseProblem = $derived(pauseDraft.some((p) => fromTimeInput(p.to) <= fromTimeInput(p.from)) ? 'Chaque pause doit finir après son début.' : null);
+  async function savePauses() {
+    if (pauseProblem) return;
+    busy = true;
+    const list = pauseDraft.map((p) => ({ start: fromTimeInput(p.from), end: fromTimeInput(p.to) })).sort((a, b) => a.start - b.start);
+    await store.setSetting('daily_pauses', { ...(store.data.settings.daily_pauses ?? {}), [whose]: list });
+    // classes on both sides of a break become one stretch
+    const r = normalizeMember(store.data.blocks, whose, list, uid);
+    if (r.upsert.length || r.remove.length) await store.replaceBlocks(r.upsert, r.remove);
+    pausesSaved = JSON.stringify(pauseDraft);
+    busy = false;
+  }
 
   let drafts = $state<Record<number, DayDraft>>({});
   let saved = $state<Record<number, string>>({});
@@ -71,9 +101,10 @@
     const e = fromTimeInput(h.end);
     if (e <= s) return 'La fin doit être après le début.';
     for (const p of h.pauses) {
-      const at = fromTimeInput(p.at);
-      if (at <= s || at >= e) return `La pause de ${fmtMin(at)} doit être entre ${fmtMin(s)} et ${fmtMin(e)}.`;
-      if (!(p.minutes > 0)) return 'Donne la durée de chaque pause.';
+      const a = fromTimeInput(p.from);
+      const b = fromTimeInput(p.to);
+      if (b <= a) return 'Un trou doit finir après son début.';
+      if (a <= s || b >= e) return `Le trou de ${fmtMin(a)} doit être entre ${fmtMin(s)} et ${fmtMin(e)}.`;
     }
     return null;
   }
@@ -81,7 +112,8 @@
   function addPause(h: HalfDraft) {
     const s = fromTimeInput(h.start);
     const e = fromTimeInput(h.end);
-    h.pauses.push({ at: toTimeInput(Math.round((s + (e - s) / 2) / 5) * 5), minutes: 15 });
+    const mid = Math.round((s + (e - s) / 2) / 5) * 5;
+    h.pauses.push({ from: toTimeInput(mid), to: toTimeInput(mid + 60) });
   }
 
   let busy = $state(false);
@@ -97,9 +129,9 @@
       const x = draft[h.key];
       if (JSON.stringify(x) === JSON.stringify(before[h.key])) continue; // untouched half: leave it as it is
       const value: HalfDay | null = x.on
-        ? { start: fromTimeInput(x.start), end: fromTimeInput(x.end), pauses: x.pauses.map((p) => ({ at: fromTimeInput(p.at), minutes: Number(p.minutes) })) }
+        ? { start: fromTimeInput(x.start), end: fromTimeInput(x.end), pauses: x.pauses.map((p) => ({ at: fromTimeInput(p.from), minutes: fromTimeInput(p.to) - fromTimeInput(p.from) })) }
         : null;
-      const r = writeHalf(blocks, whose, d, h.key, week, value, uid);
+      const r = writeHalf(blocks, whose, d, h.key, week, value, uid, dailyPauses);
       for (const id of r.remove) {
         remove.add(id);
         upsert.delete(id);
@@ -125,7 +157,7 @@
       const s = fromTimeInput(x.start);
       const e = fromTimeInput(x.end);
       if (e <= s) return [];
-      const cuts = x.pauses.map((p) => [fromTimeInput(p.at), fromTimeInput(p.at) + Number(p.minutes)]).sort((a, b) => a[0] - b[0]);
+      const cuts = x.pauses.map((p) => [fromTimeInput(p.from), fromTimeInput(p.to)]).sort((a, b) => a[0] - b[0]);
       const out: [number, number][] = [];
       let c = s;
       for (const [a, b] of cuts) {
@@ -139,7 +171,7 @@
 
 <div class="tt">
   <p class="intro">
-    Pour chaque jour : les heures de cours du matin et de l'après-midi, puis les pauses. L'appli ne propose jamais rien pendant les cours.
+    D'abord tes pauses (les mêmes tous les jours), puis pour chaque jour les heures de cours du matin et de l'après-midi. L'appli ne propose jamais rien pendant les cours ni pendant les pauses.
   </p>
 
   <div class="bar">
@@ -153,8 +185,35 @@
         <button aria-pressed={week === w} onclick={() => (week = w)}>Semaine {w === 'Q1' ? '1' : '2'}{w === thisWeek ? ' (en cours)' : ''}</button>
       {/each}
     </div>
-    <p class="hint">Si la semaine 1 et la semaine 2 sont pareilles, remplis-en une seule : l'autre suit.</p>
   </div>
+
+  <div class="pauses">
+    <h3>Pauses de tous les jours</h3>
+    <p class="hint">Les récrés, par exemple de 10h20 à 10h35 et de 15h25 à 15h40.</p>
+    {#each pauseDraft as p, i}
+      <div class="hours">
+        <span>de</span>
+        <input class="input time tabular" type="time" step="300" bind:value={p.from} aria-label="Début de la pause" />
+        <span>à</span>
+        <input class="input time tabular" type="time" step="300" bind:value={p.to} aria-label="Fin de la pause" />
+        <button class="x" onclick={() => pauseDraft.splice(i, 1)} aria-label="Retirer cette pause">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+        </button>
+      </div>
+    {:else}
+      <p class="off">Aucune pause notée.</p>
+    {/each}
+    <button class="btn btn-quiet addp" onclick={() => pauseDraft.push({ from: '10:00', to: '10:15' })}>+ Ajouter une pause</button>
+    {#if pauseProblem}<p class="problem">{pauseProblem}</p>{/if}
+    {#if pausesDirty}
+      <div class="save">
+        <button class="btn btn-ink" disabled={busy || !!pauseProblem} onclick={savePauses}>Enregistrer les pauses</button>
+        <button class="btn btn-quiet" onclick={() => (pauseDraft = JSON.parse(pausesSaved))}>Annuler</button>
+      </div>
+    {/if}
+  </div>
+
+  <p class="hint">Les cours, jour par jour. Si la semaine 1 et la semaine 2 sont pareilles, remplis-en une seule : l'autre suit.</p>
 
   {#each [1, 2, 3, 4, 5] as d (d)}
     {@const draft = drafts[d]}
@@ -182,17 +241,16 @@
               </div>
               {#each x.pauses as p, i}
                 <div class="pause">
-                  <span>Pause à</span>
-                  <input class="input time tabular" type="time" step="300" bind:value={p.at} aria-label="Heure de la pause" />
-                  <span>de</span>
-                  <input class="input mins tabular" type="number" inputmode="numeric" min="5" step="5" bind:value={p.minutes} aria-label="Durée de la pause en minutes" />
-                  <span>min</span>
-                  <button class="x" onclick={() => x.pauses.splice(i, 1)} aria-label="Retirer cette pause">
+                  <span>Pas cours de</span>
+                  <input class="input time tabular" type="time" step="300" bind:value={p.from} aria-label="Début du trou" />
+                  <span>à</span>
+                  <input class="input time tabular" type="time" step="300" bind:value={p.to} aria-label="Fin du trou" />
+                  <button class="x" onclick={() => x.pauses.splice(i, 1)} aria-label="Retirer ce trou">
                     <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
                   </button>
                 </div>
               {/each}
-              <button class="btn btn-quiet addp" onclick={() => addPause(x)}>+ {x.pauses.length ? 'Une autre pause' : 'Ajouter une pause'}</button>
+              <button class="btn btn-quiet addp" onclick={() => addPause(x)}>+ {x.pauses.length ? 'Un autre trou' : 'Un trou (pas cours) au milieu'}</button>
               {#if problem(x)}<p class="problem">{problem(x)}</p>{/if}
             {:else}
               <span class="off">Pas cours</span>
@@ -227,6 +285,13 @@
   .hint {
     font-size: 0.85rem;
     color: var(--muted);
+  }
+  .pauses {
+    display: grid;
+    gap: 0.45rem;
+    padding: 0.85rem 0.9rem;
+    border-radius: var(--r-m);
+    box-shadow: inset 0 0 0 1.5px var(--ink);
   }
   .day {
     display: grid;

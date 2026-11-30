@@ -66,6 +66,7 @@
   function goFeature(g: Go) {
     if (g === 'nouveau') return void (creating = true);
     if (g === 'occupe') return void (busyDay = ymd(Date.now()));
+    if (g === 'signaler') return void (reporting = true);
     go(g);
   }
 

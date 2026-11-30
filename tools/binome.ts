@@ -18,6 +18,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { LEVEL_WORDS, mergeBlocks, recommend } from '../src/lib/engine.ts';
+import { normalizeMember } from '../src/lib/timetable.ts';
 import type { Activity, Task, World } from '../src/lib/types.ts';
 
 const env: Record<string, string> = {};
@@ -171,6 +172,20 @@ switch (cmd) {
       if (r) await log('retry', `Claude a une réponse sur ton signalement : ${reply ?? step}`, null, r.member);
     }
     console.log(`Signalement ${id.slice(0, 8)} : ${body.progress} %, ${step}`);
+    break;
+  }
+  case 'pauses': {
+    // node tools/binome.ts pauses noan '[["9:50","10:05"],["14:50","15:05"]]'
+    const member = a1 as 'raphael' | 'noan';
+    const list = (JSON.parse(a2) as [string, string][]).map(([x, y]) => ({ start: hm(x), end: hm(y) }));
+    const w = await world();
+    const cur = (w.settings as unknown as { daily_pauses?: Record<string, unknown> }).daily_pauses ?? {};
+    await upsert('settings', [{ key: 'daily_pauses', value: { ...cur, [member]: list } }]);
+    writeFileSync(`private/backup-cours-${Date.now()}.json`, JSON.stringify(w.blocks, null, 1));
+    const r = normalizeMember(w.blocks, member, list, () => randomUUID());
+    for (const id of r.remove) await rest(`school_blocks?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (r.upsert.length) await upsert('school_blocks', r.upsert);
+    console.log(`Pauses de ${member} notées ; ${r.remove.length} cours remplacés par ${r.upsert.length}.`);
     break;
   }
   case 'guide': {
