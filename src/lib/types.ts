@@ -78,6 +78,16 @@ export interface Activity {
   created_at: string;
 }
 
+export interface Message {
+  id: string;
+  author: Slug;
+  text: string;
+  reply_to: string | null; // an event of the feed it answers
+  task_id: string | null; // the call or event it is about
+  read_at: string | null;
+  created_at: string;
+}
+
 export interface Report {
   id: string;
   member: Slug;

@@ -18,7 +18,7 @@ export interface FeatureGroup {
   items: Feature[];
 }
 
-export const FEATURES_VERSION = '2026-11-30a';
+export const FEATURES_VERSION = '2026-11-30b';
 
 export const FEATURES: FeatureGroup[] = [
   {
@@ -99,6 +99,13 @@ export const FEATURES: FeatureGroup[] = [
         text: 'Pour toi, tu réserves. Pour l’autre, tu proposes : il accepte, accepte à une autre heure, ou refuse en disant pourquoi.',
         where: 'Dans un appel, « Proposer à … ». La réponse s’ouvre en grand à l’arrivée dans l’appli.',
         go: 'placer',
+        added: '2026-11-30',
+      },
+      {
+        title: 'Les messages',
+        text: 'Écrivez-vous dans l’appli. Réponds à une ligne de l’activité (un refus, une demande…) ou écris à propos d’un appel ; des réponses toutes prêtes sont proposées. « Vu » quand l’autre a lu.',
+        where: 'Onglet Fil, « Messages ». Ou « Répondre » sur une ligne de « Ce qui s’est passé », ou « Écrire à … » dans un appel.',
+        go: 'fil',
         added: '2026-11-30',
       },
       {

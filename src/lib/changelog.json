@@ -1,6 +1,18 @@
 [
   {
     "date": "2026-11-30",
+    "title": "Messages entre vous deux",
+    "details": [
+      "Onglet Fil, « Messages » : une discussion entre toi et l'autre, avec une notification à chaque message.",
+      "« Répondre » sur une ligne de « Ce qui s'est passé » : par exemple répondre à un refus, avec le refus cité au-dessus de ton message et un bouton pour proposer un autre moment.",
+      "« Écrire à … » dans un appel : le message montre de quel appel il s'agit, avec un lien pour l'ouvrir.",
+      "Des réponses toutes prêtes selon la situation (« Tu es libre quand ? », « Bien joué ! »…), « vu » quand l'autre a lu, et tu peux supprimer tes messages.",
+      "Seuls vous deux pouvez lire les messages, et chacun ne peut écrire qu'en son nom.",
+      "Pronote relié pour Raphaël : les cours annulés et les profs absents libèrent le créneau tout seuls."
+    ]
+  },
+  {
+    "date": "2026-11-30",
     "title": "Pauses, notes plus justes, changer l'heure, fil à ton nom",
     "details": [
       "Emploi du temps : tes pauses une seule fois pour toute la semaine, puis matin et après-midi pour chaque jour.",

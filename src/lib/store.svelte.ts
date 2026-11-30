@@ -4,7 +4,7 @@
 import { makeBackend, VAPID_PUBLIC_KEY, type Snapshot } from './backend.ts';
 import { LEVEL_WORDS, mergeBlocks, rateSlot, recommend, type Rating } from './engine.ts';
 import { nameOf, uid, when } from './format.ts';
-import type { Activity, CallGuide, Member, Report, SchoolBlock, Settings, Slug, Task, TimeException, World } from './types.ts';
+import type { Activity, CallGuide, Member, Message, Report, SchoolBlock, Settings, Slug, Task, TimeException, World } from './types.ts';
 
 export const backend = makeBackend();
 
@@ -22,6 +22,7 @@ class Store {
     settings: { parity_ref: { monday: '2026-11-30', parity: 'Q2' }, vacations: [], weekly_goal: 10 },
     activity: [],
     reports: [],
+    messages: [],
   });
   toast = $state<{ text: string; id: number } | null>(null);
   now = $state(Date.now());
@@ -351,6 +352,43 @@ class Store {
   async saveBlock(b: SchoolBlock) {
     try {
       await backend.upsert('school_blocks', $state.snapshot(b));
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  // ------------------------------------------------------------ messages
+
+  /** Messages from the other person not read yet. */
+  get unreadMessages(): number {
+    return this.data.messages.filter((m) => m.author !== this.me && !m.read_at).length;
+  }
+
+  async sendMessage(text: string, about: { replyTo?: string | null; taskId?: string | null } = {}) {
+    const clean = text.trim().slice(0, 1000);
+    if (!clean || !this.me) return false;
+    const m: Message = {
+      id: uid(), author: this.me, text: clean, reply_to: about.replyTo ?? null, task_id: about.taskId ?? null,
+      read_at: null, created_at: new Date().toISOString(),
+    };
+    try {
+      await backend.upsert('messages', m);
+      await backend.notifyMessage(m.id);
+      return true;
+    } catch (e) {
+      this.fail(e);
+      return false;
+    }
+  }
+
+  async markMessagesRead() {
+    const ids = this.data.messages.filter((m) => m.author !== this.me && !m.read_at).map((m) => m.id);
+    if (ids.length) await backend.markRead(ids).catch(() => {});
+  }
+
+  async deleteMessage(id: string) {
+    try {
+      await backend.remove('messages', id);
     } catch (e) {
       this.fail(e);
     }

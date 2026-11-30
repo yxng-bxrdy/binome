@@ -15,6 +15,7 @@
   import { version } from './lib/version.svelte.ts';
   import { FEATURES_VERSION, type Go } from './lib/features.ts';
   import Feed from './components/Feed.svelte';
+  import Chat from './components/Chat.svelte';
   import NewTask from './components/NewTask.svelte';
   import Pending from './components/Pending.svelte';
   import Settings from './components/Settings.svelte';
@@ -26,7 +27,17 @@
 
   type Tab = 'semaine' | 'placer' | 'fil' | 'fonctions' | 'reglages';
   const params = new URLSearchParams(location.search);
-  let tab = $state<Tab>((params.get('vue') as Tab) ?? 'semaine');
+  const vue = params.get('vue');
+  let tab = $state<Tab>(vue === 'messages' ? 'fil' : ((vue as Tab) ?? 'semaine'));
+  // the Fil tab has two parts: messages between the two, and what happened
+  let filView = $state<'messages' | 'activite'>(vue === 'fil' ? 'activite' : 'messages');
+  let chatContext = $state<{ replyTo?: string | null; taskId?: string | null } | null>(null);
+  function openChat(ctx: { replyTo?: string | null; taskId?: string | null }) {
+    chatContext = ctx;
+    filView = 'messages';
+    task = null;
+    go('fil');
+  }
 
   // On Saturday and Sunday, the week that matters is the next one.
   const currentMonday = () => {
@@ -148,7 +159,8 @@
       <button aria-current={tab === 'fil' ? 'page' : undefined} onclick={() => go('fil')}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H9l-4 4z" /></svg>
         <span>Fil</span>
-        {#if unseen}<i class="badge" aria-label="{unseen} nouveau{unseen > 1 ? 'x' : ''}"></i>{/if}
+        {#if store.unreadMessages}<i class="badge count" aria-label="{store.unreadMessages} message{store.unreadMessages > 1 ? 's' : ''} non lu{store.unreadMessages > 1 ? 's' : ''}">{store.unreadMessages}</i>
+        {:else if unseen}<i class="badge" aria-label="{unseen} nouveau{unseen > 1 ? 'x' : ''}"></i>{/if}
       </button>
       <button aria-current={tab === 'fonctions' ? 'page' : undefined} onclick={() => go('fonctions')}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.2 5.6L20 9.3l-4.4 3.8 1.4 5.9L12 16l-5 3 1.4-5.9L4 9.3l5.8-.7z" /></svg>
@@ -200,7 +212,17 @@
       {:else if tab === 'placer'}
         <Pending ontask={openTask} onnew={() => (creating = true)} />
       {:else if tab === 'fil'}
-        <Feed ontask={openTask} />
+        <div class="choices filtabs" role="group" aria-label="Afficher">
+          <button aria-pressed={filView === 'messages'} onclick={() => (filView = 'messages')}>
+            Messages{#if store.unreadMessages} ({store.unreadMessages}){/if}
+          </button>
+          <button aria-pressed={filView === 'activite'} onclick={() => (filView = 'activite')}>Ce qui s'est passé</button>
+        </div>
+        {#if filView === 'messages'}
+          <Chat bind:context={chatContext} ontask={openTask} />
+        {:else}
+          <Feed ontask={openTask} onreply={(a) => openChat({ replyTo: a.id })} />
+        {/if}
       {:else if tab === 'fonctions'}
         <Features ongo={goFeature} seenBefore={featuresSeenAtLoad} onreport={() => (reporting = true)} />
       {:else}
@@ -208,7 +230,7 @@
       {/if}
     </main>
 
-    <div class="fabwrap" hidden={tab === 'reglages'}>
+    <div class="fabwrap" hidden={tab === 'reglages' || (tab === 'fil' && filView === 'messages')}>
       {#if menu}
         <div class="fabmenu">
           <button class="btn btn-ink" onclick={() => ((menu = false), (creating = true))}>Nouvel événement</button>
@@ -224,7 +246,7 @@
   <Sheet open={!!task} onclose={closeTask} title={task?.title ?? ''}>
     {#if task}
       {#key task.id}
-        <TaskDetail {task} onclose={closeTask} onrecos={(r) => (highlight = r)} oncall={(t) => ((calling = t), closeTask())} />
+        <TaskDetail {task} onclose={closeTask} onrecos={(r) => (highlight = r)} oncall={(t) => ((calling = t), closeTask())} onmessage={(t) => openChat({ taskId: t.id })} />
       {/key}
     {/if}
   </Sheet>
@@ -336,6 +358,23 @@
     stroke-width: 1.8;
     stroke-linecap: round;
     stroke-linejoin: round;
+  }
+  .filtabs {
+    margin: 0.5rem 0 0.25rem;
+  }
+  .badge.count {
+    width: auto;
+    height: auto;
+    min-width: 17px;
+    padding: 0 4px;
+    top: 0;
+    font-size: 0.66rem;
+    font-weight: 700;
+    line-height: 17px;
+    font-style: normal;
+    text-align: center;
+    color: #fff;
+    border-radius: 9px;
   }
   .badge {
     position: absolute;

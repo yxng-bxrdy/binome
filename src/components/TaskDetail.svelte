@@ -9,7 +9,13 @@
   import TimeShift from './TimeShift.svelte';
   import Signal from './Signal.svelte';
 
-  let { task, onclose, onrecos, oncall }: { task: Task; onclose: () => void; onrecos: (r: Rating[]) => void; oncall: (t: Task) => void } = $props();
+  let {
+    task,
+    onclose,
+    onrecos,
+    oncall,
+    onmessage,
+  }: { task: Task; onclose: () => void; onrecos: (r: Rating[]) => void; oncall: (t: Task) => void; onmessage: (t: Task) => void } = $props();
 
   // always read the live version (the other person may change it while it's open)
   const t = $derived(store.data.tasks.find((x) => x.id === task.id) ?? task);
@@ -209,6 +215,8 @@
       </dl>
     {/if}
   {/if}
+
+  <button class="btn btn-quiet choose" onclick={() => onmessage(t)}>Écrire à {otherName} à propos de cet événement</button>
 
   <div class="danger">
     {#if confirmDelete}

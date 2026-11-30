@@ -3,7 +3,7 @@
 // in two tabs (one per person) with no account at all.
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { Activity, Member, Report, SchoolBlock, Settings, Slug, Task, TimeException } from './types.ts';
+import type { Activity, Member, Message, Report, SchoolBlock, Settings, Slug, Task, TimeException } from './types.ts';
 
 export interface Snapshot {
   members: Member[];
@@ -13,9 +13,10 @@ export interface Snapshot {
   settings: Settings;
   activity: Activity[];
   reports: Report[];
+  messages: Message[];
 }
 
-export type Table = 'tasks' | 'exceptions' | 'school_blocks' | 'activity' | 'reports';
+export type Table = 'tasks' | 'exceptions' | 'school_blocks' | 'activity' | 'reports' | 'messages';
 
 export interface Backend {
   mode: 'supabase' | 'local';
@@ -33,6 +34,10 @@ export interface Backend {
   setSetting<K extends keyof Settings>(key: K, value: Settings[K]): Promise<void>;
   /** Tell the other person's devices (Web Push). */
   notify(activityId: string): Promise<void>;
+  /** Ring the other person's devices for a new chat message. */
+  notifyMessage(messageId: string): Promise<void>;
+  /** Mark the other person's messages as read. */
+  markRead(ids: string[]): Promise<void>;
   savePush(member: Slug, sub: PushSubscriptionJSON): Promise<void>;
   removePush(endpoint: string): Promise<void>;
   agendaUrl(member: Member): string | null;
@@ -95,6 +100,7 @@ function supabaseBackend(url: string, key: string): Backend {
         sb.from('activity').select('*').order('created_at', { ascending: false }).limit(80).then((r) => (r.data ?? []) as Activity[]),
       ]);
       const reports = await sb.from('reports').select('*').order('created_at', { ascending: false }).limit(40).then((r) => (r.data ?? []) as Report[]);
+      const messages = await sb.from('messages').select('*').order('created_at', { ascending: false }).limit(300).then((r) => ((r.data ?? []) as Message[]).reverse());
       const settings = { ...DEFAULT_SETTINGS } as Record<string, unknown>;
       for (const r of settingsRows) settings[r.key] = r.value;
       return {
@@ -105,6 +111,7 @@ function supabaseBackend(url: string, key: string): Backend {
         settings: settings as unknown as Settings,
         activity,
         reports,
+        messages,
       };
     },
     onChange(cb) {
@@ -114,7 +121,7 @@ function supabaseBackend(url: string, key: string): Backend {
         timer = setTimeout(cb, 120);
       };
       const ch = sb.channel('binome');
-      for (const t of ['tasks', 'exceptions', 'school_blocks', 'activity', 'settings', 'reports'])
+      for (const t of ['tasks', 'exceptions', 'school_blocks', 'activity', 'settings', 'reports', 'messages'])
         ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, later);
       ch.subscribe();
       // Coming back to the app after a while: refresh.
@@ -140,6 +147,13 @@ function supabaseBackend(url: string, key: string): Backend {
     async notify(activityId) {
       // Best effort: the activity is already saved, a failed push must not block anything.
       await sb.functions.invoke('push', { body: { activity_id: activityId } }).catch(() => {});
+    },
+    async notifyMessage(messageId) {
+      await sb.functions.invoke('push', { body: { message_id: messageId } }).catch(() => {});
+    },
+    async markRead(ids) {
+      if (!ids.length) return;
+      await sb.from('messages').update({ read_at: new Date().toISOString() } as never).in('id', ids);
     },
     async savePush(member, sub) {
       const { error } = await sb.from('push_subs').upsert({ endpoint: sub.endpoint, member, sub } as never);
@@ -194,11 +208,12 @@ function localBackend(): Backend {
       settings: { ...DEFAULT_SETTINGS, ...(seed.settings ?? {}) },
       activity: [],
       reports: [],
+      messages: [],
     };
     write(fresh);
     return fresh;
   };
-  const tableKey = (t: Table) => (t === 'school_blocks' ? 'blocks' : t) as 'tasks' | 'exceptions' | 'blocks' | 'activity' | 'reports';
+  const tableKey = (t: Table) => (t === 'school_blocks' ? 'blocks' : t) as 'tasks' | 'exceptions' | 'blocks' | 'activity' | 'reports' | 'messages';
 
   return {
     mode: 'local',
@@ -219,7 +234,7 @@ function localBackend(): Backend {
     },
     async load() {
       const s = await ensure();
-      return { ...s, reports: s.reports ?? [], activity: [...s.activity].sort((a, b) => b.created_at.localeCompare(a.created_at)) };
+      return { ...s, reports: s.reports ?? [], messages: s.messages ?? [], activity: [...s.activity].sort((a, b) => b.created_at.localeCompare(a.created_at)) };
     },
     onChange(cb) {
       listeners.add(cb);
@@ -228,6 +243,7 @@ function localBackend(): Backend {
     async upsert(table, row) {
       const s = await ensure();
       s.reports ??= [];
+      s.messages ??= [];
       const list = s[tableKey(table)] as unknown as { id: string }[];
       const i = list.findIndex((r) => r.id === row.id);
       if (i >= 0) list[i] = { ...list[i], ...row };
@@ -246,6 +262,12 @@ function localBackend(): Backend {
       write(s);
     },
     async notify() {},
+    async notifyMessage() {},
+    async markRead(ids) {
+      const s = await ensure();
+      for (const m of s.messages ?? []) if (ids.includes(m.id)) m.read_at = new Date().toISOString();
+      write(s);
+    },
     async savePush() {},
     async removePush() {},
     agendaUrl() {
