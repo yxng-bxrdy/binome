@@ -122,15 +122,24 @@ export interface GuideStep {
   fields: GuideField[];
 }
 
+/** Words shown for one line of the test; the defaults are those of the first test (the sample, "paieraient"). */
+export interface TestWords {
+  label?: string; // the meter, e.g. "Veulent leur fiche"
+  phrase?: string; // inside a sentence, e.g. "veulent leur fiche"
+  feed?: string; // in the feed, e.g. "veut sa fiche"
+  list?: string; // heading of the e-mails to write to (sample only)
+}
+
 /** The call guide and the test that says yes or no, stored in the database (not in the public code). */
 export interface CallGuide {
   steps: GuideStep[];
   test?: {
     label: string;
+    since?: string; // YYYY-MM-DD: only calls finished from this day count (a new test starts at zero)
     reached: number; // people reached needed
-    sample: { field: string; goal: number };
-    pay: { field: string; values: string[]; goal: number };
-    chores?: { field: string; goal: number };
+    sample: { field: string; goal: number } & TestWords;
+    pay: { field: string; values: string[]; goal: number } & TestWords;
+    chores?: { field: string; goal: number; label?: string };
   };
 }
 

@@ -3,7 +3,19 @@
   import { store } from '../lib/store.svelte.ts';
 
   const test = $derived(store.data.settings.call_guide?.test);
-  const calls = $derived(store.data.tasks.filter((t) => t.kind === 'appel' && t.status === 'done'));
+  const calls = $derived(
+    store.data.tasks.filter(
+      (t) => t.kind === 'appel' && t.status === 'done' && (!test?.since || t.updated_at.slice(0, 10) >= test.since),
+    ),
+  );
+  const w = $derived({
+    sampleLabel: test?.sample.label ?? "Ont demandé l'exemple",
+    sample: test?.sample.phrase ?? "demandent l'exemple",
+    sampleList: test?.sample.list ?? 'Exemples à envoyer',
+    payLabel: test?.pay.label ?? 'Paieraient',
+    pay: test?.pay.phrase ?? "disent qu'elles paieraient",
+    chores: test?.chores?.label ?? 'Les tâches de paperasse citées',
+  });
   const reached = $derived(calls.filter((t) => t.outcome === 'joint'));
   const sample = $derived(test ? reached.filter((t) => t.answers?.[test.sample.field] === true) : []);
   const pay = $derived(test ? reached.filter((t) => test.pay.values.includes(String(t.answers?.[test.pay.field] ?? ''))) : []);
@@ -33,8 +45,8 @@
     test
       ? [
           { label: 'Personnes jointes', n: reached.length, goal: test.reached },
-          { label: "Ont demandé l'exemple", n: sample.length, goal: test.sample.goal },
-          { label: 'Paieraient', n: pay.length, goal: test.pay.goal },
+          { label: w.sampleLabel, n: sample.length, goal: test.sample.goal },
+          { label: w.payLabel, n: pay.length, goal: test.pay.goal },
         ]
       : [],
   );
@@ -45,11 +57,11 @@
     <h2>{test.label}</h2>
     <p class="verdict">
       {#if success}
-        Test réussi : assez de personnes veulent l'exemple et disent qu'elles paieraient. L'idée tient.
+        Test réussi : sur {reached.length} personnes jointes, {sample.length} {w.sample} et {pay.length} {w.pay}. L'idée tient.
       {:else if failed}
-        Test raté sur {reached.length} personnes jointes : moins de {test.sample.goal} demandes d'exemple ou moins de {test.pay.goal} « je paierais ».
+        Test raté sur {reached.length} personnes jointes : moins de {test.sample.goal} {w.sample}, ou moins de {test.pay.goal} {w.pay}.
       {:else}
-        Réussi si, sur {test.reached} personnes jointes, au moins {test.sample.goal} demandent l'exemple et {test.pay.goal} disent qu'elles paieraient.
+        Réussi si, sur {test.reached} personnes jointes, au moins {test.sample.goal} {w.sample} et {test.pay.goal} {w.pay}.
       {/if}
     </p>
 
@@ -69,7 +81,7 @@
 
     {#if chores.length}
       <div class="chores">
-        <h3>Les tâches de paperasse citées</h3>
+        <h3>{w.chores}</h3>
         <ul>
           {#each chores as c}
             <li class:hot={test.chores && c.n >= test.chores.goal}>
@@ -82,7 +94,7 @@
 
     {#if emails.length}
       <div class="chores">
-        <h3>Exemples à envoyer</h3>
+        <h3>{w.sampleList}</h3>
         <ul>
           {#each emails as t (t.id)}
             <li><span>{t.title.replace(/^Appeler\s+/, '')}</span><a href="mailto:{t.answers?.email}">{t.answers?.email}</a></li>

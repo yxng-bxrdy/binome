@@ -20,7 +20,7 @@
     {#if guide.test}
       <section>
         <h3>Le chiffre qui dira oui ou non</h3>
-        <p class="tip">Réussi si, sur {guide.test.reached} personnes jointes, au moins {guide.test.sample.goal} demandent l'exemple et {guide.test.pay.goal} disent qu'elles paieraient.</p>
+        <p class="tip">Réussi si, sur {guide.test.reached} personnes jointes, au moins {guide.test.sample.goal} {guide.test.sample.phrase ?? "demandent l'exemple"} et {guide.test.pay.goal} {guide.test.pay.phrase ?? "disent qu'elles paieraient"}.</p>
       </section>
     {/if}
   </div>

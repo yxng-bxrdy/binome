@@ -499,9 +499,9 @@ function summary(a?: Record<string, string | boolean>, guide?: CallGuide): strin
   const test = guide?.test;
   if (!a || !test) return '';
   const bits: string[] = [];
-  if (a[test.sample.field] === true) bits.push("veut l'exemple");
+  if (a[test.sample.field] === true) bits.push(test.sample.feed ?? "veut l'exemple");
   const pay = a[test.pay.field];
-  if (typeof pay === 'string' && pay) bits.push(`paierait : ${pay.toLowerCase()}`);
+  if (typeof pay === 'string' && pay) bits.push(`${test.pay.feed ?? 'paierait'} : ${pay.toLowerCase()}`);
   return bits.length ? ` (${bits.join(', ')})` : '';
 }
 

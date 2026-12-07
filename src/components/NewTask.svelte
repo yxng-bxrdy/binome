@@ -100,7 +100,7 @@
 
   <label class="field">
     <span>Notes (facultatif)</span>
-    <textarea class="input" bind:value={notes} placeholder="Demander la personne qui s'occupe de Qualiopi"></textarea>
+    <textarea class="input" bind:value={notes} placeholder="Par exemple : demander le patron, plutôt tôt le matin"></textarea>
   </label>
 
   <button class="btn btn-ink" disabled={busy || !title.trim()}>Ajouter et voir les meilleurs moments</button>

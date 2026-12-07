@@ -20,7 +20,7 @@
   // fill the blanks of the script with the real names
   const org = task.title.replace(/^Appeler\s+/i, '');
   const fill = (text: string) =>
-    text.replace(/\[nom de l'organisme\]/gi, org).replace(/\[prénom\]/gi, store.me ? store.name(store.me) : '[prénom]');
+    text.replace(/\[nom (?:de l'organisme|du garage)\]/gi, org).replace(/\[prénom\]/gi, store.me ? store.name(store.me) : '[prénom]');
 
   let later = $state(false);
   let laterDay = $state(ymd(Date.now() + 2 * 86_400_000));
